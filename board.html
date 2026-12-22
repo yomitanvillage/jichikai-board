@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><!-- 正式公開のときに、この行を消す -->
+<title>読谷村 地域ボード</title>
+<meta name="description" content="読谷村の自治会・社会教育団体・文化サークルのお知らせと予定">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="board-firebase.js"></script>
+<style>
+:root{
+  --green-deep:#1a6b3c;--green-mid:#2d8f54;--green-pale:#e8f5ee;--green-faint:#f2faf5;
+  --amber:#e8a020;--amber-deep:#a86a00;--amber-pale:#fff8e8;
+  --red-soft:#dc3545;--red-pale:#fff0f0;
+  --blue-mid:#2a6cb5;--blue-pale:#e6f0fa;
+  --navy:#1f3a5f;
+  --ink:#1a1a1a;--ink-mid:#444;--ink-light:#777;--ink-faint:#aaa;
+  --surface:#fff;--bg:#f2faf5;--border:#cce4d6;
+  --r-sm:6px;--r-md:10px;--r-lg:16px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;font-size:15px;line-height:1.6}
+button{font-family:inherit;cursor:pointer}
+svg{flex-shrink:0}
+
+.wrap{max-width:780px;margin:0 auto;padding-block:0 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1.5px solid var(--border);display:flex;justify-content:center}
+.tabs button{flex:1;max-width:190px;border:0;background:transparent;padding:9px 4px 7px;font-size:12px;font-weight:700;color:var(--ink-light);display:flex;flex-direction:column;align-items:center;gap:2px;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--green-deep);border-bottom-color:var(--green-mid)}
+
+/* 分類の色 */
+.c-j{--c:var(--green-mid);--cp:var(--green-pale)}
+.c-s{--c:var(--blue-mid);--cp:var(--blue-pale)}
+.c-c{--c:var(--amber-deep);--cp:var(--amber-pale)}
+.dot{background:var(--c);width:8px;height:8px;border-radius:50%;display:inline-block}
+
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 8px}
+.chip{border:1.5px solid var(--border);background:var(--surface);color:var(--ink-mid);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--green-deep);border-color:var(--green-deep);color:#fff}
+.chip.sm{font-size:12px;padding:3px 10px}
+.subchips{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 10px}
+.subchips .chip{font-size:12px;padding:3px 10px;font-weight:700}
+.subchips .chip.on{background:var(--c);border-color:var(--c)}
+
+.sub{display:flex;gap:6px;margin-bottom:12px}
+.sub button{flex:1;border:1.5px solid var(--border);background:var(--surface);border-radius:var(--r-md);padding:8px;font-size:13px;font-weight:700;color:var(--ink-mid)}
+.sub button.on{background:var(--green-pale);border-color:var(--green-mid);color:var(--green-deep)}
+
+h2{font-size:14px;font-weight:800;color:var(--ink-mid);margin:18px 0 8px;display:flex;align-items:center;gap:6px}
+.note{font-size:12px;color:var(--ink-light)}
+.hint{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-md);padding:9px 12px;font-size:12.5px;color:var(--ink-mid);margin-bottom:10px;display:flex;gap:8px;align-items:flex-start}
+.hint svg{color:var(--amber);margin-top:2px}
+
+/* 記事カード */
+.post{background:var(--surface);border:1.5px solid var(--border);border-left:5px solid var(--c);border-radius:var(--r-md);padding:11px 13px;margin-bottom:9px}
+.post-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;margin-bottom:4px}
+.gname{font-weight:800;color:var(--c);background:none;border:0;padding:0;font-size:13px;text-align:left}
+.badge{font-size:11px;font-weight:700;border-radius:4px;padding:1px 7px;background:var(--green-pale);color:var(--green-deep);white-space:nowrap}
+.badge.event{background:var(--blue-pale);color:var(--blue-mid)}
+.badge.urgent{background:var(--red-pale);color:var(--red-soft)}
+.badge.pending{background:var(--amber-pale);color:var(--amber-deep)}
+.badge.returned{background:var(--red-pale);color:var(--red-soft)}
+.badge.draft{background:#eee;color:#666}
+.badge.old{background:#eef2f8;color:var(--navy)}
+.date{color:var(--ink-faint);margin-left:auto;font-size:11px}
+.post-text{font-size:14.5px;color:var(--ink)}
+.post-meta{display:flex;gap:14px;margin-top:6px;font-size:12px;color:var(--ink-light);align-items:center;flex-wrap:wrap}
+.post-meta span{display:inline-flex;align-items:center;gap:4px}
+mark{background:#ffe58a;border-radius:2px;padding:0 1px}
+
+/* 予定カード */
+.ev{display:flex;gap:10px;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-md);padding:9px 12px;margin-bottom:7px;align-items:flex-start}
+.ev .when{min-width:58px;text-align:center;border-right:1.5px solid var(--border);padding-right:10px}
+.ev .when b{display:block;font-size:17px;color:var(--c);line-height:1.2}
+.ev .when span{font-size:11px;color:var(--ink-light)}
+.ev .what{flex:1;min-width:0}
+.ev .ttl{font-weight:800;font-size:14.5px}
+.ev .det{font-size:12px;color:var(--ink-light)}
+
+/* 団体一覧 */
+.filterbox{display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-md);padding:7px 11px;margin:4px 0 10px;color:var(--ink-light)}
+.filterbox input{flex:1;border:0;outline:0;font-family:inherit;font-size:16px;background:transparent}
+.sec{margin-bottom:6px}
+.sec-h{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;padding:8px 2px;font-size:14px;font-weight:800;color:var(--ink-mid)}
+.sec-h .cnt{font-size:12px;font-weight:700;color:var(--ink-light)}
+.sec-h .arr{margin-left:auto;color:var(--ink-faint);transition:transform .15s}
+.sec-h.open .arr{transform:rotate(90deg)}
+.grow{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-md);padding:9px 12px;margin-bottom:6px}
+.grow .bar{width:5px;align-self:stretch;border-radius:3px;background:var(--c)}
+.grow .info{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0}
+.grow .nm{font-weight:800;font-size:15px;color:var(--ink)}
+.grow .sm{font-size:12px;color:var(--ink-light)}
+.star{border:0;background:none;padding:6px;color:#d0d0d0;display:flex}
+.star.on{color:#f59e0b}
+.sortrow{display:flex;gap:5px;margin:0 0 8px;flex-wrap:wrap;align-items:center}
+.sortrow .chip{font-size:12px;padding:3px 10px}
+.sortrow .chip[disabled]{opacity:.45;cursor:not-allowed}
+.empty{background:var(--surface);border:1.5px dashed var(--border);border-radius:var(--r-md);padding:22px 16px;text-align:center;color:var(--ink-light);font-size:13px}
+
+/* 団体ボード */
+.back{border:0;background:none;color:var(--green-deep);font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:2px;padding:12px 0 4px}
+.board-head{background:var(--surface);border:1.5px solid var(--border);border-top:5px solid var(--c);border-radius:var(--r-md);padding:12px 14px;margin-bottom:10px}
+.board-head .row{display:flex;align-items:center;gap:10px}
+.board-head .nm{font-size:18px;font-weight:800;flex:1;line-height:1.3}
+.urlrow{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--ink-light);background:var(--green-faint);border-radius:var(--r-sm);padding:5px 8px}
+.urlrow code{user-select:all;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:inherit;color:var(--ink-mid)}
+.urlrow button{border:1.5px solid var(--border);background:#fff;border-radius:var(--r-sm);font-size:11.5px;font-weight:700;padding:2px 8px;color:var(--green-deep)}
+.related{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.related .lbl{font-size:12px;color:var(--ink-light);font-weight:700}
+.btabs{display:flex;gap:6px;margin-bottom:10px}
+.btabs button{flex:1;border:0;border-bottom:3px solid var(--border);background:transparent;padding:7px 4px;font-size:13px;font-weight:800;color:var(--ink-light)}
+.btabs button.on{color:var(--c);border-bottom-color:var(--c)}
+
+/* カレンダー */
+.cal{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-md);padding:10px}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-nav b{font-size:16px}
+.cal-nav button{border:1.5px solid var(--border);background:var(--surface);border-radius:var(--r-sm);padding:5px 8px;display:flex;color:var(--green-deep)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-grid .wd{font-size:11px;text-align:center;color:var(--ink-light);font-weight:700;padding:2px 0}
+.cal-grid .d{min-height:50px;border:1.5px solid transparent;border-radius:var(--r-sm);background:var(--green-faint);padding:3px 2px;font-size:12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink-mid);font-family:inherit}
+.cal-grid .d.blank{background:transparent}
+.cal-grid .d.has{cursor:pointer;font-weight:800;color:var(--ink)}
+.cal-grid .d.today{border-color:var(--green-mid)}
+.cal-grid .d.sel{background:var(--green-pale);border-color:var(--green-deep)}
+.dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:40px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--c);display:block}
+.toggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink-mid);margin:0 0 10px}
+
+.searchbox{display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--green-mid);border-radius:var(--r-md);padding:9px 12px;margin-top:14px;color:var(--green-deep)}
+.searchbox input{flex:1;border:0;outline:0;font-family:inherit;font-size:16px;background:transparent}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;font-size:13px;font-weight:700;padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+#toast.show{opacity:.95}
+@media(min-width:768px){body{font-size:16px}.post-text{font-size:15.5px}.cal-grid .d{min-height:62px}}
+
+/* ── スクラップブック（ホーム） ── */
+.sb-head{display:flex;align-items:center;gap:10px;margin:12px 0 8px;flex-wrap:wrap}
+.sb-head .ttl{font-weight:800;font-size:16px;color:var(--green-deep)}
+.sb-head .ttl small{font-size:12px;color:var(--ink-light);font-weight:700;margin-left:6px}
+.sb-dots{display:flex;gap:5px;margin-left:auto;align-items:center}
+.sb-dots button{width:8px;height:8px;border-radius:999px;border:0;padding:0;background:#c9d6cd;transition:width .2s}
+.sb-dots button.on{width:22px;background:var(--green-deep)}
+.sb-view{display:flex;gap:6px;margin:0 0 10px}
+.sb-view button{border:1.5px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;color:var(--ink-mid)}
+.sb-view button.on{background:var(--green-deep);border-color:var(--green-deep);color:#fff}
+.sb{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none;margin:0;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
+.sb::-webkit-scrollbar{display:none}
+.sb-page{flex:0 0 100%;scroll-snap-align:center;background:#f6f0e2;background-image:radial-gradient(#ddd2bb 1px,transparent 1.2px);background-size:14px 14px;border-radius:16px;padding:14px 12px 16px;height:calc(100dvh - 330px);min-height:400px;overflow-y:auto;box-shadow:inset 0 0 0 1px #e8dec8}
+.sb-label{display:flex;align-items:center;gap:8px;margin:2px 2px 12px;flex-wrap:wrap}
+.sb-label .tag{border:2.5px solid var(--c);color:var(--c);background:#fffdf7;font-weight:800;font-size:15px;padding:2px 12px;border-radius:8px;transform:rotate(-1.5deg)}
+.sb-label .cnt{font-size:12.5px;color:#8a7f69;font-weight:700}
+.sb-label select{margin-left:auto;font-family:inherit;font-size:12px;border:1.5px solid #d9ccb0;background:#fffdf7;border-radius:8px;padding:3px 6px}
+.sb-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:row dense;gap:14px 10px;align-items:start}
+.scrap{position:relative;background:#fffef9;border-radius:3px;padding:16px 12px 10px;box-shadow:0 1px 2px rgba(80,60,20,.12),0 3px 8px rgba(80,60,20,.08);cursor:pointer;text-align:left;border:0;font-family:inherit;color:var(--ink);width:100%}
+.scrap:nth-child(4n+1){transform:rotate(-.6deg)}
+.scrap:nth-child(4n+2){transform:rotate(.5deg)}
+.scrap:nth-child(4n+3){transform:rotate(.3deg)}
+.scrap:nth-child(4n){transform:rotate(-.4deg)}
+.scrap .tape{position:absolute;top:-8px;left:50%;width:62px;height:17px;margin-left:-31px;background:var(--cp);opacity:.95;transform:rotate(-2deg);box-shadow:0 0 0 1px rgba(0,0,0,.03)}
+.scrap.c-j .tape{background:#bfe3cb}.scrap.c-s .tape{background:#c4dcf3}.scrap.c-c .tape{background:#f4dd9c}
+.scrap.wide{grid-column:1 / -1;display:flex;gap:12px;align-items:center}
+.scrap.wide .ph{flex:0 0 44%;margin:0}
+.scrap .ph{aspect-ratio:4/3;border-radius:2px;margin:-4px -2px 8px;display:flex;align-items:flex-end;padding:6px;color:#fff;font-size:11px;font-weight:700;background:linear-gradient(160deg,hsl(var(--h),55%,72%),hsl(calc(var(--h) + 40),45%,48%));position:relative;overflow:hidden}
+.scrap .ph svg{position:absolute;right:8px;top:8px;opacity:.55}
+.scrap .ph span{background:rgba(0,0,0,.28);padding:1px 6px;border-radius:4px}
+.sc-g{font-size:11.5px;font-weight:800;color:var(--c);line-height:1.4;margin-bottom:4px}
+.sc-t{font-size:13.5px;font-weight:700;line-height:1.55;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.sc-m{font-size:11px;color:var(--ink-light);margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sc-m .badge{font-size:10px;padding:0 6px}
+.scrap.urgent{grid-column:1 / -1;background:#fff5f5;box-shadow:0 0 0 2px var(--red-soft),0 3px 8px rgba(160,0,0,.12)}
+.scrap.urgent .tape{background:#f6b3b8}
+.scrap.urgent .stamp{position:absolute;right:10px;top:8px;border:2px solid var(--red-soft);color:var(--red-soft);font-weight:800;font-size:12px;padding:0 6px;border-radius:4px;transform:rotate(6deg)}
+.scrap.sev .sdate{font-weight:800;font-size:18px;color:var(--c);line-height:1.2}
+.scrap.sev .sdate small{font-size:11px;color:var(--ink-light);font-weight:700;margin-left:4px}
+.sb-note{font-size:11.5px;color:#8a7f69;margin:14px 4px 0;line-height:1.6}
+.sb-more{grid-column:1 / -1;justify-self:center;border:1.5px dashed #cbbd9e;background:transparent;color:#7a6e55;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:700;font-family:inherit}
+.sb-flip{text-align:center;font-size:12px;color:var(--ink-light);margin-top:6px;font-weight:700}
+.sb-empty{grid-column:1 / -1;text-align:center;color:#8a7f69;font-size:13px;padding:30px 10px}
+
+.badge.prep{background:#f1ece0;color:#8a6d1f}
+.prepbox{background:var(--surface);border:1.5px dashed #d9c9a0;border-radius:var(--r-md);padding:16px;margin:12px 0;text-align:center}
+.prepbox .big{font-size:16px;font-weight:800;color:#8a6d1f;margin:4px 0 6px}
+.prepbox p{font-size:13px;color:var(--ink-mid);margin:0 0 10px}
+/* ── イベント記事とカレンダーのつながり ── */
+.evlink{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fdf3ec;border:1px solid #f3d6c3;border-radius:var(--r-sm);padding:7px 10px;margin-top:8px;font-size:13px;color:#7a3412}
+.evlink b{font-weight:800}
+.evlink button{margin-left:auto;border:1.5px solid #d0702f;background:#fff;color:#a2461c;border-radius:999px;font-size:12px;font-weight:800;padding:3px 10px;font-family:inherit}
+.evlink.done{background:#f3f3f3;border-color:#e0e0e0;color:#777}
+.evlink.done button{border-color:#bbb;color:#666}
+.ev .rd{margin-top:5px;border:1.5px solid #d0702f;background:#fff;color:#a2461c;border-radius:999px;font-size:12px;font-weight:800;padding:2px 10px;font-family:inherit}
+.post.flash{outline:3px solid #d0702f;outline-offset:2px;transition:outline-color 1.5s}
+
+/* ── 閲覧画面だけの調整 ── */
+html{color-scheme:light;-webkit-text-size-adjust:100%}
+a{color:var(--green-deep)}
+:root{--ink-light:#666;--ink-faint:#707070}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7fc79a;outline-offset:2px}
+.envbar{background:#5a3d00;color:#fff;font-size:12.5px;text-align:center;padding:5px 10px}
+.header{background:var(--green-deep);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:10px}
+.header h1{font-size:18px;font-weight:800;margin:0;line-height:1.25}
+.header small{display:block;font-size:11.5px;font-weight:500;opacity:.9}
+.resfoot{text-align:center;padding:20px 0 28px;font-size:13px;line-height:2;color:var(--ink-light)}
+.note,.badge,.date,.ev .det,.ev .when span,.grow .sm{font-size:12.5px}
+.badge{font-size:12px}
+.date{white-space:nowrap}
+.post-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.post-img{display:block;border:0;background:none;padding:0;margin-top:8px;max-width:100%}
+.post-img img{display:block;max-width:100%;max-height:320px;border-radius:8px}
+.like{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--border);background:#fff;color:var(--ink-light);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700}
+.like.on{color:#c7304a;border-color:#eab3bd;background:#fff5f7}
+.grow .info span{display:block}.grow .info .note,.grow .info .badge{display:inline-block}
+.sec-h .dot{width:10px;height:10px}
+.star{padding:9px;color:#bdbdbd}
+.ev .when{min-width:84px}
+.board-head .note{font-weight:400}.board-head .act{margin-top:4px}
+.contact{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:13.5px}
+.contact a{display:inline-flex;align-items:center;gap:4px;padding:3px 0}
+.urlrow span{white-space:nowrap}
+.right{margin-left:auto}
+.cond{background:#fff;border:1.5px solid #d5d5da;border-left:5px solid #77727f;border-radius:var(--r-md);padding:11px 13px;margin-bottom:9px}
+.morebtn{display:block;margin:12px auto;border:1.5px solid var(--green-mid);background:#fff;color:var(--green-deep);border-radius:999px;padding:9px 22px;font-size:14px;font-weight:800}
+.sb-view{margin:12px 0 10px}.sb-view button{font-size:13px;padding:6px 14px}
+.sb-dots button{position:relative}.sb-dots button::after{content:"";position:absolute;inset:-10px -3px}
+.sb-page{height:calc(100dvh - 300px)}
+.sb-label select{font-size:16px;max-width:100%}
+.scrap{font-size:inherit}
+.scrap>span:not(.tape):not(.stamp):not(.ph),.sc-g{display:block}.sc-t{display:-webkit-box!important;overflow-wrap:anywhere}.sc-m{display:flex!important;font-size:12px}.sc-m .badge{font-size:11.5px}
+.sc-g{font-size:12.5px}.sc-t{font-size:14px}.sc-b{min-width:0}
+.scrap .ph{display:block;padding:0;background:#eee}.scrap .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.sb-note,.sb-flip{font-size:12.5px}
+.sb-note,.sb-label .cnt,.sb-empty{color:#6f6550}
+.sb-flip{display:flex;justify-content:center;align-items:center;gap:14px}
+.sb-flip button{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--green-deep);font-weight:800;font-size:13.5px;padding:8px}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+#lightbox.on{display:flex}
+#lightbox img{max-width:100%;max-height:100%;object-fit:contain}
+#lightbox button{position:absolute;top:12px;right:12px;border:0;border-radius:999px;background:#fff;color:#222;font-weight:800;padding:8px 16px;font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="envbar"></div>
+<header class="header"><svg width="26" height="26" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10.707 2.293a1 1 0 0 0-1.414 0l-7 7a1 1 0 0 0 1.414 1.414L4 10.414V17a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-6.586l.293.293a1 1 0 0 0 1.414-1.414l-7-7z"/></svg><h1>読谷村 地域ボード<small>自治会・社会教育団体・文化サークルのお知らせ</small></h1></header>
+<nav class="tabs" id="tabs" aria-label="画面の切り替え"></nav>
+<main class="wrap" id="app"></main>
+<footer class="resfoot"><a href="board-admin.html">団体の管理者の方へ（管理画面）</a></footer>
+<div id="toast" role="status"></div>
+<div id="lightbox" role="dialog" aria-label="写真"><button type="button">閉じる</button><img alt="写真"></div>
+<script>
+var P={
+ home:"M10.707 2.293a1 1 0 0 0-1.414 0l-7 7a1 1 0 0 0 1.414 1.414L4 10.414V17a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-6.586l.293.293a1 1 0 0 0 1.414-1.414l-7-7z",
+ users:"M13 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM18 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM14 15a4 4 0 0 0-8 0v3h8v-3zM6 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM16 18v-3a5.972 5.972 0 0 0-.75-2.906A3.005 3.005 0 0 1 19 15v3h-3zM4.75 12.094A5.973 5.973 0 0 0 4 15v3H1v-3a3 3 0 0 1 3.75-2.906z",
+ cal:"M6 2a1 1 0 0 0-1 1v1H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1V3a1 1 0 1 0-2 0v1H7V3a1 1 0 0 0-1-1zm0 5a1 1 0 0 0 0 2h8a1 1 0 1 0 0-2H6z",
+ search:"M8 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 8a6 6 0 1 1 10.89 3.476l4.817 4.817a1 1 0 0 1-1.414 1.414l-4.816-4.816A6 6 0 0 1 2 8z",
+ star:"M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 0 0 .95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 0 0-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 0 0-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 0 0-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 0 0 .951-.69l1.07-3.292z",
+ heart:"M3.172 5.172a4 4 0 0 1 5.656 0L10 6.343l1.172-1.171a4 4 0 1 1 5.656 5.656L10 17.657l-6.828-6.829a4 4 0 0 1 0-5.656z",
+ left:"M12.707 5.293a1 1 0 0 1 0 1.414L9.414 10l3.293 3.293a1 1 0 0 1-1.414 1.414l-4-4a1 1 0 0 1 0-1.414l4-4a1 1 0 0 1 1.414 0z",
+ right:"M7.293 14.707a1 1 0 0 1 0-1.414L10.586 10 7.293 6.707a1 1 0 0 1 1.414-1.414l4 4a1 1 0 0 1 0 1.414l-4 4a1 1 0 0 1-1.414 0z",
+ info:"M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM9 9a1 1 0 0 0 0 2v3a1 1 0 0 0 1 1h1a1 1 0 1 0 0-2v-3a1 1 0 0 0-1-1H9z",
+ pin:"M5.05 4.05a7 7 0 1 1 9.9 9.9L10 18.9l-4.95-4.95a7 7 0 0 1 0-9.9zM10 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+ bell:"M10 2a6 6 0 0 0-6 6v3.586l-.707.707A1 1 0 0 0 4 14h12a1 1 0 0 0 .707-1.707L16 11.586V8a6 6 0 0 0-6-6zM10 18a3 3 0 0 1-3-3h6a3 3 0 0 1-3 3z",
+ lock:"M5 9V7a5 5 0 0 1 10 0v2a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zm8-2v2H7V7a3 3 0 0 1 6 0z"
+,
+ phone:"M2 3a1 1 0 0 1 1-1h2.153a1 1 0 0 1 .986.836l.74 4.435a1 1 0 0 1-.54 1.06l-1.548.773a11.037 11.037 0 0 0 6.105 6.105l.774-1.548a1 1 0 0 1 1.059-.54l4.435.74a1 1 0 0 1 .836.986V17a1 1 0 0 1-1 1h-2C7.82 18 2 12.18 2 5V3z",
+ link:"M12.586 4.586a2 2 0 1 1 2.828 2.828l-3 3a2 2 0 0 1-2.828 0 1 1 0 0 0-1.414 1.414 4 4 0 0 0 5.656 0l3-3a4 4 0 0 0-5.656-5.656l-1.5 1.5a1 1 0 1 0 1.414 1.414l1.5-1.5zm-5 5a2 2 0 0 1 2.828 0 1 1 0 1 0 1.414-1.414 4 4 0 0 0-5.656 0l-3 3a4 4 0 1 0 5.656 5.656l1.5-1.5a1 1 0 1 0-1.414-1.414l-1.5 1.5a2 2 0 1 1-2.828-2.828l3-3z"
+};
+/* 自治会の連絡先（index.html の JICHIKAI と同じ内容。変わったときは両方を直す） */
+var JINFO={
+ j01:{"tel": "098-958-4246", "addr": "沖縄県中頭郡読谷村字長浜14", "lat": 26.4218262, "lng": 127.7384241},
+ j02:{"tel": "098-958-2594", "addr": "沖縄県中頭郡読谷村字瀬名波138", "lat": 26.4207398, "lng": 127.7312578},
+ j03:{"tel": "098-958-2231", "addr": "沖縄県中頭郡読谷村字長浜1840-2", "lat": 26.4125618, "lng": 127.7328},
+ j04:{"tel": "098-958-3002", "addr": "沖縄県中頭郡読谷村字長浜1409", "lat": 26.4161338, "lng": 127.7291517},
+ j05:{"tel": "098-958-4922", "addr": "沖縄県中頭郡読谷村字渡慶次180", "lat": 26.4206609, "lng": 127.7265009, "hp": "https://tokeshizichikai.com"},
+ j06:{"tel": "098-958-4455", "addr": "沖縄県中頭郡読谷村字高志保260", "lat": 26.4093286, "lng": 127.7334781},
+ j07:{"tel": "098-958-2229", "addr": "沖縄県中頭郡読谷村字波平61", "lat": 26.4056167, "lng": 127.733921},
+ j08:{"tel": "098-958-0628", "addr": "沖縄県中頭郡読谷村字上地1", "lat": 26.4025552, "lng": 127.7380729},
+ j09:{"tel": "098-956-2241", "addr": "沖縄県中頭郡読谷村字都屋307", "lat": 26.3918624, "lng": 127.7264575},
+ j10:{"tel": "098-958-2236", "addr": "沖縄県中頭郡読谷村字喜名2207", "lat": 26.3990503, "lng": 127.7567113, "hp": "https://m.facebook.com/kinakouminkan/?locale=ja_JP", "instagram": "https://www.instagram.com/kinajitikai/"},
+ j11:{"tel": "098-958-2237", "addr": "沖縄県中頭郡読谷村字座喜味2317", "lat": 26.4028566, "lng": 127.7548829},
+ j12:{"tel": "098-958-2228", "addr": "沖縄県中頭郡読谷村字座喜味154", "lat": 26.4046064, "lng": 127.744139},
+ j13:{"tel": "098-958-7111", "addr": "沖縄県中頭郡読谷村字座喜味2713-115", "lat": 26.4056327, "lng": 127.7561202},
+ j14:{"tel": "098-956-2326", "addr": "沖縄県中頭郡読谷村字楚辺1928-1", "lat": 26.3857137, "lng": 127.7271317, "youtube": "https://www.youtube.com/results?search_query=%E6%A5%9A%E8%BE%BA%E3%83%81%E3%83%A3%E3%83%B3%E3%83%8D%E3%83%AB"},
+ j15:{"tel": "098-956-9093", "addr": "沖縄県中頭郡読谷村字楚辺1279-31", "lat": 26.3875181, "lng": 127.7376736},
+ j16:{"tel": "098-956-2020", "addr": "沖縄県中頭郡読谷村字大木294", "lat": 26.3808349, "lng": 127.7463291},
+ j17:{"tel": "098-956-2235", "addr": "沖縄県中頭郡読谷村字伊良皆177-3", "lat": 26.3848176, "lng": 127.7538245},
+ j18:{"tel": "098-956-2328", "addr": "沖縄県中頭郡読谷村字比謝315-4", "lat": 26.3802659, "lng": 127.7514085},
+ j19:{"tel": "098-957-3752", "addr": "沖縄県中頭郡読谷村字大木313-1", "lat": 26.3816344, "lng": 127.7486171},
+ j20:{"tel": "098-956-2240", "addr": "沖縄県中頭郡読谷村字渡具知246-2", "lat": 26.3651527, "lng": 127.7398094},
+ j21:{"tel": "098-956-2238", "addr": "沖縄県中頭郡読谷村字古堅75-3", "lat": 26.3694527, "lng": 127.7504828},
+ j22:{"tel": "098-956-2233", "addr": "沖縄県中頭郡読谷村字大湾425", "lat": 26.372093, "lng": 127.754191},
+ j23:{"tel": "098-957-2172", "addr": "沖縄県中頭郡読谷村字比謝矼3", "lat": 26.3718906, "lng": 127.7548071},
+ j24:{"tel": "098-956-2234", "addr": "沖縄県中頭郡読谷村字比謝26", "lat": 26.3747406, "lng": 127.7543108}
+};
+/* ───── 地域ボード 閲覧画面（board.html） ─────
+   読むデータ
+   - groups       団体の一覧（自治会・社会教育団体・文化サークル）
+   - messages     自治会の記事（今の自治会ボードと同じもの）
+   - condolences  自治会のおくやみ（自治会のボードだけに出す）
+   - posts        自治会以外の団体の記事（公開中 status:"published" だけ）
+   - events       予定。share:true は村全体のカレンダーにも載せる
+   書きこむのは「いいね」だけ。
+   DBの文字は信用せず、必ず esc() を通す。ボタンは onclick に値を埋めず data-a / data-v で受ける。 */
+var CATS={j:"自治会",s:"社会教育団体",c:"文化・サークル"};
+var SUBS={j:["自治会"],s:["青年会","婦人会","子ども会","PTA","その他"],c:["文化継承","サークル"]};
+var TYPES={notice:"お知らせ",event:"イベント",urgent:"緊急"};
+var FED={"s-kodomo":"子ども会","s-kirari":"婦人会","s-seinen":"青年会","s-pta":"PTA"}; // 連合組織 → 加盟団体の種類
+var URGENT_DAYS=7;        // 緊急の記事をホームの一番上に出しておく日数
+var EV_BACK_MONTHS=6;     // 何か月前までの予定を読むか
+var db=null, INFO=null;
+var GROUPS=[], MSGS=[], POSTS=[], EVENTS=[];
+var BOARD={};             // {団体ID:{items:[記事],cond:[おくやみ],loaded:bool}} 開いたボードの記事
+var LOADED={groups:false,msgs:false,posts:false,events:false}, FAILED={};
+
+/* ── 端末に保存するもの（お気に入り・わたしの自治会・いいね） ── */
+function lsGet(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v;}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+var LIKED_KEY="liked_msgs"; // 自治会ボードと同じ。同じ記事に二重に「いいね」しないように
+function initFavs(){var f=lsGet("cb_favs",null);if(!Array.isArray(f)){f=lsGet("fav_jids",[]);if(!Array.isArray(f)) f=[];}return f.filter(okId);}
+function okId(id){return typeof id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(id);}
+
+var now0=new Date();
+var S={tab:"home",cat:"all",sub:"all",homeMode:"all",homeView:lsGet("cb_view","scrap")==="list"?"list":"scrap",board:null,btab:"posts",
+  favs:initFavs(),myJ:lsGet("cb_myj",null),open:{},gq:"",q:"",jsort:"number",pos:null,
+  calY:now0.getFullYear(),calM:now0.getMonth(),calDay:null,calFav:false,bcalY:now0.getFullYear(),bcalM:now0.getMonth(),sbPage:0,flash:null,listN:30};
+if(!okId(S.myJ)) S.myJ=S.favs.filter(function(id){return /^j\d\d$/.test(id);})[0]||null;
+
+/* ── 共通 ── */
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function linkify(s){return esc(s).replace(/https?:\/\/[^\s<>"'（）「」、。]+/g,function(u){return '<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>';});}
+function safeImg(u){return typeof u==="string"&&(/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u)||/^https:\/\/[^\s"'<>]+$/.test(u))?u:"";}
+function icn(d,s,eo){return '<svg width="'+(s||16)+'" height="'+(s||16)+'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path '+(eo?'fill-rule="evenodd" clip-rule="evenodd" ':'')+'d="'+d+'"/></svg>';}
+function p2(n){return String(n).padStart(2,"0");}
+function ymd(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());}
+function today(){return ymd(new Date());}
+function wd(d){var a=d.split("-");return "日月火水木金土"[new Date(+a[0],a[1]-1,+a[2]).getDay()];}
+function fmt(d){if(!d) return "";var a=d.split("-");return (a[0]!==today().slice(0,4)?a[0]+"/":"")+Number(a[1])+"/"+Number(a[2]);}
+function fmtMD(d){var a=d.split("-");return Number(a[1])+"/"+Number(a[2]);}
+function fmtFull(d){var a=d.split("-");return Number(a[1])+"月"+Number(a[2])+"日（"+wd(d)+"）";}
+function fmtPost(d){return d?(d===today()?"今日":fmt(d)):"";}
+function G(id){for(var i=0;i<GROUPS.length;i++) if(GROUPS[i].id===id) return GROUPS[i];return null;}
+function areaOf(g){var m=/^[yfk]-(j\d\d)$/.exec(g.id);return m?m[1]:null;} // 例：y-j10（喜名青年会）→ j10（喜名自治会）
+function isActive(g){return g.status==="active";}
+function catOk(g){return (S.cat==="all"||g.cat===S.cat)&&(S.sub==="all"||g.sub===S.sub);}
+function toast(t){var el=document.getElementById("toast");el.textContent=t;el.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(function(){el.classList.remove("show");},2600);}
+function btn(cls,a,v,html,extra){return '<button type="button" class="'+cls+'" data-a="'+a+'" data-v="'+esc(v)+'"'+(extra||"")+'>'+html+'</button>';}
+
+/* ── DBの形をそろえる（自治会の messages と、ほかの団体の posts を同じ形に） ── */
+function tsDate(ts){try{return ts&&ts.toDate?ts.toDate():ts?new Date(ts):null;}catch(e){return null;}}
+function norm(src,id,x){
+  var g=src==="m"?x.jichiId:x.groupId, d=tsDate(x.timestamp);
+  if(!okId(id)||!okId(g)||(d&&isNaN(d))) return null;
+  if(src==="m"&&x.status&&x.status!=="published") return null; // 下書きは出さない（自治会ボードと同じ判定）
+  return {key:src+"-"+id,src:src,id:id,g:g,type:TYPES.hasOwnProperty(x.category)?x.category:"notice",high:x.priority==="high",
+    text:String(x.text||""),img:safeImg(x.imageUrl),t:d?d.getTime():Date.now(),date:ymd(d||new Date()),
+    likes:Math.max(0,Number(x.likes)||0),ev:okId(x.eventId)?x.eventId:null};
+}
+function normEv(id,x){
+  if(!okId(id)||!okId(x.groupId)||!/^\d{4}-\d\d-\d\d$/.test(x.date||"")) return null;
+  return {id:id,g:x.groupId,title:String(x.title||""),date:x.date,time:String(x.time||""),place:String(x.place||""),share:x.share===true,post:okId(x.postId)?"p-"+x.postId:null};
+}
+function byNew(a,b){return b.t-a.t;}
+function byDate(a,b){return a.date<b.date?-1:a.date>b.date?1:a.time<b.time?-1:a.time>b.time?1:0;}
+function shown(p){var g=G(p.g);return !!g&&isActive(g);}
+function allPosts(){return MSGS.concat(POSTS).filter(shown).sort(byNew);}
+function boardPosts(gid){
+  var b=BOARD[gid], src=b&&b.loaded?b.items:allPosts().filter(function(p){return p.g===gid;});
+  return src.slice().sort(byNew);
+}
+function findPost(key){
+  var l=MSGS.concat(POSTS);Object.keys(BOARD).forEach(function(k){l=l.concat(BOARD[k].items);});
+  for(var i=0;i<l.length;i++) if(l[i].key===key) return l[i];return null;
+}
+function EV(id){for(var i=0;i<EVENTS.length;i++) if(EVENTS[i].id===id) return EVENTS[i];return null;}
+function evOk(e){var g=G(e.g);return !!g&&isActive(g);}
+function sharedEvents(){return EVENTS.filter(function(e){return e.share&&evOk(e);});}
+
+/* ── お気に入り・いいね・URL ── */
+function toggleFav(id){
+  var i=S.favs.indexOf(id);
+  if(i>=0){S.favs.splice(i,1);toast("お気に入りから外しました");}else{S.favs.push(id);toast("お気に入りに登録しました");}
+  lsSet("cb_favs",S.favs);render();
+}
+function isLiked(p){return !!lsGet(LIKED_KEY,{})[p.id];}
+function setLiked(p,v){var o=lsGet(LIKED_KEY,{});if(v) o[p.id]=1; else delete o[p.id];lsSet(LIKED_KEY,o);}
+var likeBusy={};
+function toggleLike(key){
+  var p=findPost(key); if(!p||!db||likeBusy[key]) return;
+  var v=!isLiked(p); if(!v&&p.likes<1){setLiked(p,false);render();return;}
+  likeBusy[key]=true;setLiked(p,v);
+  db.collection(p.src==="m"?"messages":"posts").doc(p.id).update({likes:firebase.firestore.FieldValue.increment(v?1:-1)})
+    .catch(function(e){console.warn(e);setLiked(p,!v);toast("いいねを送れませんでした");})
+    .then(function(){delete likeBusy[key];render();});
+  render();
+}
+function boardURL(id){return location.origin+location.pathname+"#g-"+id;}
+function copyURL(id){
+  var ng=function(){toast("コピーできませんでした。URLを長押しして選んでください");};
+  try{navigator.clipboard.writeText(boardURL(id)).then(function(){toast("このボードのURLをコピーしました");},ng);}catch(e){ng();}
+}
+
+/* ── 部品 ── */
+function catChips(){
+  var h='<div class="chips">'+btn("chip"+(S.cat==="all"?" on":""),"cat","all","すべて");
+  Object.keys(CATS).forEach(function(k){h+=btn("chip c-"+k+(S.cat===k?" on":""),"cat",k,'<span class="dot"></span>'+CATS[k]);});
+  h+='</div>';
+  if(S.cat!=="all"&&SUBS[S.cat].length>1){
+    h+='<div class="subchips c-'+S.cat+'">'+btn("chip"+(S.sub==="all"?" on":""),"sub","all","すべて");
+    SUBS[S.cat].forEach(function(s){h+=btn("chip"+(S.sub===s?" on":""),"sub",s,s);});
+    h+='</div>';
+  }
+  return h;
+}
+function hl(t,kw){return kw?String(t).split(kw).map(esc).join("<mark>"+esc(kw)+"</mark>"):esc(t);}
+function typeBadge(p){return '<span class="badge '+p.type+'">'+TYPES[p.type]+'</span>'+(p.high?'<span class="badge urgent">重要</span>':"");}
+function postCard(p,kw){
+  var g=G(p.g), lk=isLiked(p);
+  return '<article class="post c-'+g.cat+(S.flash===p.key?" flash":"")+'" id="post-'+p.key+'"><div class="post-top">'
+    +btn("gname","board",g.id,hl(g.name,kw))+typeBadge(p)+'<span class="date">'+fmtPost(p.date)+'</span></div>'
+    +'<div class="post-text">'+(kw?hl(p.text,kw):linkify(p.text))+'</div>'
+    +(p.img?'<button type="button" class="post-img" data-a="photo" data-v="'+p.key+'" aria-label="写真を大きく見る"><img src="'+p.img+'" alt="添付写真" loading="lazy"></button>':"")
+    +evStrip(p)
+    +'<div class="post-meta">'+btn("like"+(lk?" on":""),"like",p.key,icn(P.heart,15,true)+'<span>'+p.likes+'</span>',' aria-pressed="'+lk+'" aria-label="いいね '+p.likes+'件"')+'</div></article>';
+}
+function evStrip(p){ // 記事につながっている予定（日時・場所）
+  var e=p.ev&&EV(p.ev); if(!e) return "";
+  var done=e.date<today();
+  return '<div class="evlink'+(done?" done":"")+'">'+icn(P.cal,14,true)+'<span><b>'+fmtFull(e.date)+' '+esc(e.time)+'</b>　'+esc(e.place)+'</span>'
+    +(done?'<span class="badge draft">終了しました</span>':"")+btn("","goev",e.id,"カレンダーで見る")+'</div>';
+}
+function linkedPost(e){var p=e.post&&findPost(e.post);return p&&shown(p)?p:null;}
+function evCard(e,showGroup,kw){
+  var g=G(e.g);
+  return '<div class="ev c-'+g.cat+'"><div class="when"><b>'+fmtMD(e.date)+'</b><span>（'+wd(e.date)+'）'+esc(e.time)+'</span></div><div class="what">'
+    +(showGroup?btn("gname","board",g.id,hl(g.name,kw)):"")
+    +'<div class="ttl">'+hl(e.title,kw)+'</div>'+(e.place?'<div class="det">'+icn(P.pin,12,true)+' '+hl(e.place,kw)+'</div>':"")
+    +(linkedPost(e)?btn("rd","gopost",e.post,"お知らせ記事を読む"):"")+'</div></div>';
+}
+function loadingBox(k){return FAILED[k]?'<div class="empty">読み込めませんでした。電波の状態を確かめて、ページを開き直してください。</div>':'<div class="empty">読み込んでいます…</div>';}
+function postsReady(){return LOADED.msgs||LOADED.posts;}
+
+/* ══ ホーム：スクラップ ══
+   自治会の記事が埋もれないように
+   1. 1ページ目は「わたしの自治会」。選んだ自治会と、その地域の団体だけ
+   2. 2ページ目は「自治会通信」。ほかの団体と混ぜない
+   3. 分類ごとにページを分け、1団体につき新しい2件まで
+   4. 緊急の記事は、出てから7日間、1ページ目の一番上に出す */
+function capPerGroup(list,n){var c={};return list.filter(function(p){c[p.g]=(c[p.g]||0)+1;return c[p.g]<=n;});}
+function isHot(p){return p.type==="urgent"&&Date.now()-p.t<URGENT_DAYS*864e5;}
+function scrap(p){
+  var g=G(p.g);
+  return btn("scrap c-"+g.cat+(p.img?" wide":"")+(isHot(p)?" urgent":""),"gopost",p.key,'<span class="tape"></span>'
+    +(isHot(p)?'<span class="stamp">緊急</span>':"")
+    +(p.img?'<span class="ph"><img src="'+p.img+'" alt="" loading="lazy"></span>':"")
+    +'<span class="sc-b"><span class="sc-g">'+esc(g.name)+'</span><span class="sc-t">'+esc(p.text)+'</span>'
+    +'<span class="sc-m">'+typeBadge(p)+fmtPost(p.date)+'<span>'+icn(P.heart,11,true)+' '+p.likes+'</span></span></span>');
+}
+function scrapEv(e){
+  var g=G(e.g);
+  return btn("scrap sev c-"+g.cat,"goev",e.id,'<span class="tape"></span><span class="sdate">'+fmtMD(e.date)+'<small>（'+wd(e.date)+'）'+esc(e.time)+'</small></span>'
+    +'<span class="sc-g">'+esc(g.name)+'</span><span class="sc-t">'+esc(e.title)+'</span>'+(e.place?'<span class="sc-m">'+icn(P.pin,11,true)+esc(e.place)+'</span>':""));
+}
+function inMy(gid){return !!S.myJ&&(gid===S.myJ||areaOf({id:gid})===S.myJ);}
+function sbPages(){
+  var all=allPosts(), my=S.myJ&&G(S.myJ), t=today(), pages=[], cat=function(p){return G(p.g).cat;};
+  var hot=all.filter(isHot), cool=all.filter(function(p){return !isHot(p);});
+  var upcoming=sharedEvents().filter(function(e){return e.date>=t;}).sort(byDate);
+  var opts='<option value="">自治会を選ぶ</option>'+GROUPS.filter(function(g){return g.cat==="j";}).map(function(g){return '<option value="'+g.id+'"'+(g.id===S.myJ?" selected":"")+'>'+esc(g.name)+'</option>';}).join("");
+  var mine=cool.filter(function(p){return inMy(p.g);}).slice(0,12).map(scrap).join("")+upcoming.filter(function(e){return inMy(e.g);}).slice(0,2).map(scrapEv).join("");
+  pages.push({cat:"j",label:"わたしの自治会",sub:my?esc(my.name)+"と、この地域の団体":"",
+    extra:'<select id="myj" aria-label="わたしの自治会を選ぶ">'+opts+'</select>',
+    items:hot.map(scrap).join("")+(my?(mine||'<div class="sb-empty">まだ記事がありません。</div>'):'<div class="sb-empty">右上の「自治会を選ぶ」で、お住まいの自治会を選んでください。<br>自治会と、その地域の団体の記事がここに集まります。</div>'),
+    note:"選んだ自治会と、その地域の青年会・子ども会などの記事です。緊急のお知らせは、"+URGENT_DAYS+"日間ここの一番上に出ます。"});
+  var js=capPerGroup(cool.filter(function(p){return cat(p)==="j";}),2);
+  pages.push({cat:"j",label:"自治会通信",sub:js.length+"本",items:js.map(scrap).join(""),note:"自治会の記事だけのページです。1つの自治会につき、新しい2本まで。"});
+  var fv=capPerGroup(cool.filter(function(p){return S.favs.indexOf(p.g)>=0;}),2);
+  pages.push({cat:"c",label:"お気に入り",sub:fv.length+"本",items:fv.length?fv.map(scrap).join(""):'<div class="sb-empty">'+(S.favs.length?"お気に入りの団体の記事は、まだありません。":"「団体」で星を押すと、その団体の記事がここに集まります。")+'</div>',note:"星を付けた団体の記事です。"});
+  ["s","c"].forEach(function(c){
+    var l=capPerGroup(cool.filter(function(p){return cat(p)===c;}),2);
+    pages.push({cat:c,label:CATS[c],sub:l.length+"本",items:l.map(scrap).join(""),note:"1つの団体につき、新しい2本まで。続きは各団体のボードで読めます。"});
+  });
+  var ev=upcoming.slice(0,8);
+  pages.push({cat:"s",label:"これからの予定",sub:ev.length+"件",items:ev.length?ev.map(scrapEv).join(""):'<div class="sb-empty">これからの予定は、まだありません。</div>',note:"村全体のカレンダーに載っている予定から、近いものを並べています。"});
+  return pages;
+}
+function viewScrap(){
+  var pages=sbPages(), d=new Date();
+  var h='<div class="sb-head"><div class="ttl">地域ボード<small>'+(d.getMonth()+1)+'月'+d.getDate()+'日号</small></div><div class="sb-dots">'
+    +pages.map(function(pg,i){return btn(i===S.sbPage?"on":"","sbgo",i,"",' aria-label="'+pg.label+'のページへ"');}).join("")+'</div></div><div class="sb" id="sb">';
+  pages.forEach(function(pg){
+    h+='<section class="sb-page" aria-label="'+pg.label+'"><div class="sb-label c-'+pg.cat+'"><span class="tag">'+pg.label+'</span><span class="cnt">'+pg.sub+'</span>'+(pg.extra||"")+'</div>'
+      +'<div class="sb-grid">'+(pg.items||'<div class="sb-empty">まだ記事がありません。</div>')+'</div><div class="sb-note">'+pg.note+'</div></section>';
+  });
+  return h+'</div><div class="sb-flip">'+btn("","sbgo","prev",icn(P.left,14,true)+"前へ")+'<span>横にめくる</span>'+btn("","sbgo","next","次へ"+icn(P.right,14,true))+'</div>';
+}
+function sbGo(v){
+  var el=document.getElementById("sb");if(!el) return;
+  var n=el.children.length, i=v==="prev"?S.sbPage-1:v==="next"?S.sbPage+1:Number(v);
+  i=Math.max(0,Math.min(n-1,i));el.scrollTo({left:i*(el.clientWidth+12),behavior:"smooth"});
+}
+function sbBind(){
+  var el=document.getElementById("sb");if(!el) return;
+  el.scrollLeft=S.sbPage*(el.clientWidth+12);
+  el.addEventListener("scroll",function(){
+    var i=Math.round(el.scrollLeft/(el.clientWidth+12)); if(i===S.sbPage) return;
+    S.sbPage=i;document.querySelectorAll(".sb-dots button").forEach(function(b,k){b.className=k===i?"on":"";});
+  },{passive:true});
+}
+function viewHome(){
+  var h='<div class="sb-view">'+btn(S.homeView==="scrap"?"on":"","view","scrap","スクラップ")+btn(S.homeView==="list"?"on":"","view","list","リスト")+'</div>';
+  if(!postsReady()) return h+loadingBox(FAILED.msgs&&FAILED.posts?"posts":"_");
+  return h+(S.homeView==="scrap"?viewScrap():viewHomeList());
+}
+function viewHomeList(){
+  var h=catChips()+'<div class="sub">'+btn(S.homeMode==="all"?"on":"","mode","all","すべての新着")+btn(S.homeMode==="fav"?"on":"","mode","fav","お気に入りの新着")+'</div>';
+  var fav=S.homeMode==="fav", ok=function(x){return catOk(G(x.g))&&(!fav||S.favs.indexOf(x.g)>=0);};
+  if(fav&&!S.favs.length) return h+'<div class="empty">お気に入りの団体がまだありません。<br>「団体」で星を押すと、その団体の新着だけがここに並びます。</div>';
+  var list=allPosts().filter(ok), up=sharedEvents().filter(function(e){return e.date>=today()&&ok(e);}).sort(byDate).slice(0,3);
+  if(up.length) h+='<h2>'+icn(P.cal,15,true)+'近日の予定</h2>'+up.map(function(e){return evCard(e,true);}).join("")+'<h2>新着のお知らせ</h2>';
+  if(!list.length) return h+'<div class="empty">この条件の記事はまだありません。</div>';
+  h+=list.slice(0,S.listN).map(function(p){return postCard(p);}).join("");
+  return h+(list.length>S.listN?btn("morebtn","more","","もっと見る（残り"+(list.length-S.listN)+"件）"):"");
+}
+
+/* ══ 団体 ══ */
+function distOf(g){var j=JINFO[g.id];if(!S.pos||!j) return null;
+  var r=Math.PI/180,a=Math.sin((j.lat-S.pos[0])*r/2),b=Math.sin((j.lng-S.pos[1])*r/2);
+  return 12742*Math.asin(Math.sqrt(a*a+Math.cos(S.pos[0]*r)*Math.cos(j.lat*r)*b*b));}
+function groupRow(g,all){
+  var n=all.filter(function(p){return p.g===g.id;}), fav=S.favs.indexOf(g.id)>=0, d=g.cat==="j"&&S.jsort==="distance"?distOf(g):null;
+  return '<div class="grow c-'+g.cat+'"><span class="bar"></span>'
+    +btn("info","board",g.id,'<span class="nm">'+(g.no?'<span class="note">'+esc(g.no)+'. </span>':"")+esc(g.name)+'</span><span class="sm">'
+      +(!isActive(g)?'<span class="badge prep">準備中</span>':n.length?"最新 "+fmtPost(n[0].date):"新しい記事はありません")+(d!=null?"　約"+(d<1?Math.round(d*1000)+"m":d.toFixed(1)+"km"):"")+'</span>')
+    +favBtn(g,22,fav)+'</div>';
+}
+function favBtn(g,s,fav){return btn("star"+(fav?" on":""),"fav",g.id,icn(P.star,s),' aria-pressed="'+fav+'" aria-label="'+esc(g.name)+'をお気に入りに'+(fav?"登録済み":"登録")+'"');}
+function sortJ(list,all){
+  if(S.jsort==="newest"){var t=function(g){for(var i=0;i<all.length;i++) if(all[i].g===g.id) return all[i].t;return 0;};return list.slice().sort(function(a,b){return t(b)-t(a)||a.order-b.order;});}
+  if(S.jsort==="distance"&&S.pos) return list.slice().sort(function(a,b){return (distOf(a)==null?1e9:distOf(a))-(distOf(b)==null?1e9:distOf(b));});
+  return list;
+}
+function setJsort(v){
+  if(v!=="distance"||S.pos){S.jsort=v;render();return;}
+  if(!navigator.geolocation){toast("この端末では位置情報を使えません");return;}
+  toast("現在地を確かめています…");
+  navigator.geolocation.getCurrentPosition(function(p){S.pos=[p.coords.latitude,p.coords.longitude];S.jsort="distance";render();},
+    function(){toast("位置情報を使えませんでした。端末の設定を確かめてください");},{timeout:10000,maximumAge:300000});
+}
+function viewGroups(){
+  if(S.board) return viewBoard();
+  return catChips()+'<div class="filterbox">'+icn(P.search,16,true)+'<input id="gq" type="search" aria-label="団体名で絞り込む" placeholder="団体名で絞り込む（例：喜名、PTA）" value="'+esc(S.gq)+'"></div><div id="glist"></div>';
+}
+function renderGroupList(){
+  var el=document.getElementById("glist");if(!el) return;
+  if(!LOADED.groups){el.innerHTML=loadingBox("groups");return;}
+  var q=S.gq.trim(), h="", total=0, all=allPosts();
+  Object.keys(CATS).forEach(function(k){
+    if(S.cat!=="all"&&S.cat!==k) return;
+    SUBS[k].forEach(function(sub){
+      if(S.sub!=="all"&&S.sub!==sub) return;
+      var list=GROUPS.filter(function(g){return g.cat===k&&g.sub===sub&&(!q||g.name.indexOf(q)>=0);});
+      if(!list.length) return; total+=list.length;
+      var key=k+sub, open=q||S.open[key]||S.sub===sub||(S.cat==="j"&&k==="j"); if(k==="j") list=sortJ(list,all);
+      h+='<div class="sec c-'+k+'">'+btn("sec-h"+(open?" open":""),"sec",key,'<span class="dot"></span>'+(k==="j"?"自治会":CATS[k]+" ＞ "+sub)+'<span class="cnt">'+list.length+'団体</span><span class="arr">'+icn(P.right,16,true)+'</span>',' aria-expanded="'+!!open+'"');
+      if(open){
+        if(k==="j"&&!q) h+='<div class="sortrow"><span class="note">並び順：</span>'+[["number","番号順"],["newest","新着順"],["distance","距離順"]].map(function(x){return btn("chip"+(S.jsort===x[0]?" on":""),"jsort",x[0],x[1]);}).join("")+'</div>';
+        h+=list.map(function(g){return groupRow(g,all);}).join("");
+      }
+      h+='</div>';
+    });
+  });
+  el.innerHTML=total?h:'<div class="empty">'+(q?'「'+esc(q)+'」に当てはまる団体はありません。':"団体がまだ登録されていません。")+'</div>';
+}
+function relatedOf(g){
+  var act=GROUPS.filter(function(x){return x.id!==g.id;});
+  if(g.cat==="j") return act.filter(function(x){return areaOf(x)===g.id;});
+  if(FED[g.id]) return act.filter(function(x){return x.sub===FED[g.id];});
+  var a=areaOf(g), up=act.filter(function(x){return FED[x.id]===g.sub;});
+  return a?up.concat(act.filter(function(x){return x.id===a||areaOf(x)===a;})):up;
+}
+function viewBoard(){
+  if(!LOADED.groups) return loadingBox("groups");
+  var back=btn("back","back","",icn(P.left,16,true)+"団体の一覧へ"), g=G(S.board);
+  if(!g) return back+'<div class="empty">この団体は見つかりませんでした。</div>';
+  var rel=relatedOf(g), j=JINFO[g.id], b=BOARD[g.id];
+  var h=back+'<div class="board-head c-'+g.cat+'"><div class="row"><div class="nm">'+esc(g.name)+'<div class="note">'+CATS[g.cat]+(g.cat!=="j"?" ＞ "+esc(g.sub):"")+'</div></div>'+favBtn(g,26,S.favs.indexOf(g.id)>=0)+'</div>'
+    +(g.activity?'<div class="note act">'+icn(P.cal,13,true)+' 定例活動：'+esc(g.activity)+'</div>':"")
+    +(j?'<div class="contact"><a href="tel:'+j.tel.replace(/-/g,"")+'">'+icn(P.phone,14)+' '+j.tel+'</a><a href="https://www.google.com/maps/search/?api=1&query='+j.lat+','+j.lng+'" target="_blank" rel="noopener">'+icn(P.pin,14,true)+' '+esc(j.addr.replace("沖縄県中頭郡",""))+'</a>'
+      +[["hp","ホームページ"],["instagram","Instagram"],["youtube","YouTube"]].map(function(x){return j[x[0]]?'<a href="'+esc(j[x[0]])+'" target="_blank" rel="noopener">'+icn(P.link,14,true)+' '+x[1]+'</a>':"";}).join("")+'</div>':"")
+    +'<div class="urlrow"><span>このボードのURL</span><code>'+esc(boardURL(g.id))+'</code>'+btn("","copy",g.id,"コピー")+'</div>'
+    +(rel.length?'<div class="related"><span class="lbl">'+(g.cat==="j"?"この地域の団体：":FED[g.id]?"加盟団体：":"関連：")+'</span>'+rel.map(function(r){return btn("chip sm c-"+r.cat,"board",r.id,'<span class="dot"></span>'+esc(r.name));}).join("")+'</div>':"")+'</div>';
+  if(!isActive(g)) return h+'<div class="prepbox">'+icn(P.info,26,true)+'<div class="big">この掲示板は準備中です</div><p>'+esc(g.name)+'のお知らせや予定は、利用が始まるとここに表示されます。<br>星を押しておくと、始まったときにお気に入りに並びます。</p></div>';
+  var tabs=[["posts","お知らせ"],["cal","カレンダー"]];if(g.cat==="j") tabs.push(["cond","おくやみ"]);
+  h+='<div class="btabs c-'+g.cat+'">'+tabs.map(function(t){return btn(S.btab===t[0]?"on":"","btab",t[0],t[1]);}).join("")+'</div>';
+  if(S.btab==="posts"){
+    var list=boardPosts(g.id);
+    if(!list.length) return h+(b&&b.loaded?'<div class="empty">まだ記事がありません。</div>':b&&b.failed?loadingBox(b.failKey):'<div class="empty">読み込んでいます…</div>');
+    return h+list.map(function(p){return postCard(p);}).join("");
+  }
+  if(S.btab==="cal"){
+    var evs=EVENTS.filter(function(e){return e.g===g.id;}), pre=S.bcalY+"-"+p2(S.bcalM+1)+"-", mon=evs.filter(function(e){return e.date.indexOf(pre)===0;}).sort(byDate);
+    return h+calGrid(evs,"b")+'<h2>'+(S.bcalM+1)+'月の予定</h2>'+(mon.length?mon.map(function(e){return evCard(e,false);}).join(""):'<div class="empty">この月の予定はありません。</div>');
+  }
+  var c=b&&b.cond;
+  if(!c) return h+'<div class="empty">'+(b&&b.condFailed?"読み込めませんでした。ページを開き直してください。":"読み込んでいます…")+'</div>';
+  return h+(c.length?c.map(function(x){return '<div class="cond"><div class="note">'+esc(x.date)+'</div><div class="post-text">'+linkify(x.text)+'</div></div>';}).join(""):'<div class="empty">おくやみのお知らせはありません。</div>');
+}
+
+/* ══ カレンダー ══ */
+function calMove(pfx,d){
+  var yk=pfx==="b"?"bcalY":"calY", mk=pfx==="b"?"bcalM":"calM", x=new Date(S[yk],S[mk]+d,1);
+  S[yk]=x.getFullYear();S[mk]=x.getMonth();S.calDay=null;render();
+}
+function calGrid(evs,pfx){
+  var y=pfx==="b"?S.bcalY:S.calY, m=pfx==="b"?S.bcalM:S.calM, pre=y+"-"+p2(m+1)+"-", t=today();
+  var first=new Date(y,m,1).getDay(), days=new Date(y,m+1,0).getDate();
+  var h='<div class="cal"><div class="cal-nav">'+btn("","calprev",pfx,icn(P.left,18,true),' aria-label="前の月"')+'<b>'+y+'年'+(m+1)+'月</b>'+btn("","calnext",pfx,icn(P.right,18,true),' aria-label="次の月"')+'</div><div class="cal-grid">';
+  "日月火水木金土".split("").forEach(function(w){h+='<div class="wd">'+w+'</div>';});
+  for(var i=0;i<first;i++) h+='<div class="d blank"></div>';
+  for(var d=1;d<=days;d++){
+    var ds=pre+p2(d), de=evs.filter(function(e){return e.date===ds;});
+    var cls="d"+(de.length?" has":"")+(ds===t?" today":"")+(pfx!=="b"&&S.calDay===ds?" sel":"");
+    var dots=de.length?'<span class="dots">'+de.slice(0,6).map(function(e){return '<i class="c-'+G(e.g).cat+'"></i>';}).join("")+'</span>':"";
+    h+=de.length&&pfx!=="b"?btn(cls,"day",ds,d+dots,' aria-label="'+(m+1)+'月'+d+'日 予定'+de.length+'件"'):'<div class="'+cls+'">'+d+dots+'</div>';
+  }
+  return h+'</div></div>';
+}
+function viewCal(){
+  var h=catChips()+'<label class="toggle"><input type="checkbox" id="calfav"'+(S.calFav?" checked":"")+'>お気に入りの団体だけ表示</label>';
+  if(!LOADED.events||!LOADED.groups) return h+loadingBox("events");
+  var evs=sharedEvents().filter(function(e){return catOk(G(e.g))&&(!S.calFav||S.favs.indexOf(e.g)>=0);}), pre=S.calY+"-"+p2(S.calM+1)+"-";
+  var list=evs.filter(function(e){return S.calDay?e.date===S.calDay:e.date.indexOf(pre)===0;}).sort(byDate);
+  return h+calGrid(evs,"m")+'<h2>'+icn(P.cal,15,true)+(S.calDay?fmtFull(S.calDay):(S.calM+1)+"月")+'の予定（'+list.length+'件）'+(S.calDay?btn("chip sm right","day","","月全体を表示"):"")+'</h2>'
+    +(list.length?list.map(function(e){return evCard(e,true);}).join(""):'<div class="empty">この条件の予定はありません。</div>')
+    +'<p class="note">各団体が「村全体のカレンダーにも載せる」にした予定を表示しています。</p>';
+}
+
+/* ══ 検索 ══ */
+function viewSearch(){
+  return '<div class="searchbox">'+icn(P.search,18,true)+'<input id="q" type="search" aria-label="ことばで探す" placeholder="例：エイサー、三線、断水、喜名" value="'+esc(S.q)+'"></div>'+catChips()+'<div id="sr"></div>';
+}
+function renderSearch(){
+  var el=document.getElementById("sr");if(!el) return;
+  var q=S.q.trim();
+  if(!q){el.innerHTML='<div class="empty">最近のお知らせと予定を、ことばで探せます。</div>';return;}
+  var ok=function(x,t){var g=G(x.g);return catOk(g)&&(t+"\n"+g.name).indexOf(q)>=0;};
+  var ps=allPosts().filter(function(p){return ok(p,p.text);}), es=sharedEvents().filter(function(e){return ok(e,e.title+"\n"+e.place);}).sort(byDate);
+  el.innerHTML=!ps.length&&!es.length?'<div class="empty">「'+esc(q)+'」を含むお知らせ・予定は見つかりませんでした。</div>'
+    :(ps.length?'<h2>お知らせ（'+ps.length+'件）</h2>'+ps.map(function(p){return postCard(p,q);}).join(""):"")
+    +(es.length?'<h2>'+icn(P.cal,15,true)+'予定（'+es.length+'件）</h2>'+es.map(function(e){return evCard(e,true,q);}).join(""):"");
+}
+
+/* ══ 描画 ══ */
+function render(){
+  var tabs=[["home","ホーム",P.home,false],["groups","団体",P.users,false],["cal","カレンダー",P.cal,true],["search","検索",P.search,true]];
+  document.getElementById("tabs").innerHTML=tabs.map(function(t){return btn(S.tab===t[0]?"on":"","tab",t[0],icn(t[2],20,t[3])+t[1],S.tab===t[0]?' aria-current="page"':"");}).join("");
+  var app=document.getElementById("app"), y=window.scrollY, tops=Array.prototype.map.call(document.querySelectorAll(".sb-page"),function(e){return e.scrollTop;});
+  app.innerHTML=({home:viewHome,groups:viewGroups,cal:viewCal,search:viewSearch})[S.tab]();
+  if(S.tab==="search") renderSearch();
+  if(S.tab==="groups"&&!S.board) renderGroupList();
+  if(S.tab==="home"&&S.homeView==="scrap"){sbBind();document.querySelectorAll(".sb-page").forEach(function(e,i){e.scrollTop=tops[i]||0;});}
+  if(window.scrollY!==y) window.scrollTo(0,y);
+}
+/* DBの更新が届いたとき。文字を入力中なら、入力欄は触らずに結果だけ描き直す */
+function onData(){
+  var id=document.activeElement&&document.activeElement.id;
+  if(id==="q") renderSearch(); else if(id==="gq") renderGroupList(); else if(id==="myj") pendingRender=true; else render();
+}
+var pendingRender=false;
+function top0(){window.scrollTo(0,0);}
+function openBoard(id,btab){
+  S.tab="groups";S.board=id;S.btab=btab||"posts";S.flash=null;
+  if(location.hash!=="#g-"+id) history.pushState(null,"","#g-"+id);
+  watchBoard(id);render();top0();
+}
+function goPost(key){
+  var p=findPost(key);if(!p) return;
+  openBoard(p.g);S.flash=key;render();
+  var el=document.getElementById("post-"+key);
+  if(el){el.scrollIntoView({block:"center"});setTimeout(function(){S.flash=null;var e=document.getElementById("post-"+key);if(e) e.classList.remove("flash");},2000);}
+}
+function goEv(id){var e=EV(id);if(!e) return;var a=e.date.split("-");S.bcalY=+a[0];S.bcalM=a[1]-1;openBoard(e.g,"cal");}
+function route(){ // 団体ごとのURL（#g-団体ID）
+  var m=/^#g-([\w-]+)$/.exec(location.hash);
+  if(m){S.tab="groups";S.board=m[1];S.btab="posts";if(db) watchBoard(m[1]);}else S.board=null;
+  render();
+}
+var ACT={
+  tab:function(v){S.tab=v;S.board=null;if(location.hash) history.pushState(null,"",location.pathname+location.search);render();top0();},
+  cat:function(v){S.cat=v;S.sub="all";S.calDay=null;S.listN=30;render();}, sub:function(v){S.sub=v;S.calDay=null;S.listN=30;render();},
+  mode:function(v){S.homeMode=v;S.listN=30;render();}, view:function(v){S.homeView=v;lsSet("cb_view",v);render();}, more:function(){S.listN+=30;render();},
+  board:function(v){openBoard(v);}, back:function(){S.board=null;history.pushState(null,"",location.pathname+location.search);render();top0();},
+  btab:function(v){S.btab=v;render();}, fav:toggleFav, like:toggleLike, copy:copyURL, sec:function(v){S.open[v]=!S.open[v];renderGroupList();}, jsort:setJsort,
+  day:function(v){S.calDay=v&&S.calDay!==v?v:null;render();}, calprev:function(v){calMove(v,-1);}, calnext:function(v){calMove(v,1);},
+  sbgo:sbGo, gopost:goPost, goev:goEv, photo:function(v){var p=findPost(v);if(p&&p.img) showLightbox(p.img);}
+};
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-a]");if(b&&ACT[b.dataset.a]) ACT[b.dataset.a](b.dataset.v);});
+document.addEventListener("input",function(ev){
+  if(ev.target.id==="q"){S.q=ev.target.value;renderSearch();}
+  if(ev.target.id==="gq"){S.gq=ev.target.value;renderGroupList();}
+});
+document.addEventListener("change",function(ev){
+  if(ev.target.id==="calfav"){S.calFav=ev.target.checked;S.calDay=null;render();}
+  if(ev.target.id==="myj"){S.myJ=ev.target.value||null;lsSet("cb_myj",S.myJ);S.sbPage=0;pendingRender=false;render();}
+});
+document.addEventListener("focusout",function(ev){if(ev.target.id==="myj"&&pendingRender){pendingRender=false;setTimeout(render,0);}});
+window.addEventListener("popstate",route);
+
+/* 写真の拡大 */
+function showLightbox(u){var o=document.getElementById("lightbox");o.querySelector("img").src=u;o.classList.add("on");o.querySelector("button").focus();}
+function closeLightbox(){var o=document.getElementById("lightbox");o.classList.remove("on");o.querySelector("img").removeAttribute("src");}
+document.getElementById("lightbox").addEventListener("click",function(ev){if(ev.target.tagName!=="IMG") closeLightbox();});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape") closeLightbox();});
+
+/* ── DBを読む ── */
+/* 新しい順に n 件。索引（インデックス）がまだ無いときは、並べ替えなしで読む（並べ替えは画面側でもしている） */
+function listenNew(q,n,cb,ng){
+  q.orderBy("timestamp","desc").limit(n).onSnapshot(cb,function(e){
+    if(e.code!=="failed-precondition"){console.warn(e);ng(e);return;}
+    console.warn("索引がないため、並べ替えなしで読み込みます：",e.message);
+    q.onSnapshot(cb,function(e2){console.warn(e2);ng(e2);});
+  });
+}
+function items(src,s){return s.docs.map(function(d){return norm(src,d.id,d.data());}).filter(Boolean);}
+function fail(k){return function(){FAILED[k]=true;onData();};}
+function start(){
+  db.collection("groups").onSnapshot(function(s){
+    GROUPS=s.docs.map(function(d){var x=d.data();return {id:d.id,name:String(x.name||""),cat:x.cat,sub:String(x.sub||""),status:x.status,no:x.no,activity:x.activity,order:Number(x.order)||0};})
+      .filter(function(g){return okId(g.id)&&CATS.hasOwnProperty(g.cat);}).sort(function(a,b){return a.order-b.order;});
+    LOADED.groups=true;onData();
+  },function(e){console.warn(e);fail("groups")();});
+  listenNew(db.collection("messages"),100,function(s){MSGS=items("m",s);LOADED.msgs=true;onData();},fail("msgs"));
+  listenNew(db.collection("posts").where("status","==","published"),100,function(s){POSTS=items("p",s);LOADED.posts=true;onData();},fail("posts"));
+  var from=new Date();from.setMonth(from.getMonth()-EV_BACK_MONTHS,1);
+  db.collection("events").where("date",">=",ymd(from)).onSnapshot(function(s){
+    EVENTS=s.docs.map(function(d){return normEv(d.id,d.data());}).filter(Boolean);LOADED.events=true;onData();
+  },function(e){console.warn(e);fail("events")();});
+}
+/* 団体のボードを開いたときに、その団体の記事（とおくやみ）を読む */
+function watchBoard(gid){
+  if(!db||!okId(gid)||BOARD[gid]) return;
+  var b=BOARD[gid]={items:[],cond:null,loaded:false}, isJ=/^j\d\d$/.test(gid);
+  var q=isJ?db.collection("messages").where("jichiId","==",gid):db.collection("posts").where("groupId","==",gid).where("status","==","published");
+  listenNew(q,30,function(s){b.items=items(isJ?"m":"p",s);b.loaded=true;onData();},function(){b.failed=true;b.failKey=gid;FAILED[gid]=true;onData();});
+  if(isJ) listenNew(db.collection("condolences").where("jichiId","==",gid),10,function(s){
+    b.cond=s.docs.map(function(d){var x=d.data(),t=tsDate(x.timestamp)||new Date();return {t:t.getTime(),date:t.getFullYear()+"年"+(t.getMonth()+1)+"月"+t.getDate()+"日",text:String(x.text||"")};}).sort(byNew);onData();
+  },function(){b.condFailed=true;onData();});
+}
+route();
+boardFirebase(function(d,info){
+  INFO=info;
+  if(info.env==="dev"){var bar=document.getElementById("envbar");bar.className="envbar";bar.textContent=info.error?"練習用 Firebase の設定がありません（dev/dev-config.js）。本番には接続しません。":"練習用 Firebase に接続中："+info.projectId+"（本番ではありません）";}
+  if(!d){["groups","msgs","posts","events"].forEach(function(k){FAILED[k]=true;});render();return;}
+  db=d;start();if(S.board) watchBoard(S.board);
+});
+</script>
+</body>
+</html>

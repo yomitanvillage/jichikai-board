@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>地域ボード 管理画面</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="board-firebase.js"></script>
+<style>
+:root{--navy:#1f3a5f;--navy-pale:#e9eef5;--green-deep:#1a6b3c;--green-pale:#e8f5ee;--green-faint:#f2faf5;--amber-deep:#a86a00;--amber-pale:#fff8e8;--red:#c62f3e;--red-pale:#fff0f0;--blue-mid:#2a6cb5;--ink:#1a1a1a;--ink-mid:#444;--ink-light:#6b6b6b;--border:#d5dde6;--r:14px}
+*{box-sizing:border-box}
+html{color-scheme:light}
+body{margin:0;background:#f4f6f9;color:var(--ink);font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-text-size-adjust:100%}
+.envbar{background:#5a3d00;color:#fff;font-size:12.5px;text-align:center;padding:5px 10px}
+.header{background:var(--navy);color:#fff;padding:10px 16px}
+.header .in{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.header h1{margin:0;font-size:18px;font-weight:800;line-height:1.3;flex:1}
+.header small{display:block;font-size:11.5px;font-weight:500;opacity:.85}
+.header .who{font-size:12px;text-align:right;line-height:1.4}
+.header .who button{margin-top:3px;font:inherit;font-size:12px;background:transparent;border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:999px;padding:2px 10px;cursor:pointer}
+.wrap{max-width:860px;margin:0 auto;padding:16px 14px 48px}
+.card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 8px;font-size:16.5px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--ink-light);margin:4px 0}
+label.f{display:block;font-weight:700;font-size:13.5px;margin:12px 0 4px}
+input[type=text],input[type=tel],input[type=email],input[type=password],select,textarea{width:100%;font:inherit;font-size:16px;padding:9px 11px;border:1.5px solid #c8d1dc;border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:3px solid #b8c8de;border-color:var(--navy)}
+.btn{font:inherit;font-weight:800;font-size:15px;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--navy);color:#fff}
+.btn:disabled{background:#b8c0cb;cursor:not-allowed}
+.btn.ok{background:var(--green-deep)}.btn.ng{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+.btn.line{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+.btn:disabled,.btn.ok:disabled,.btn.line:disabled{background:#c5ccd5;color:#fff;border-color:#c5ccd5;cursor:not-allowed}
+.btn.sm{font-size:13px;padding:6px 12px}
+.btn.wide{width:100%}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.linkbtn{font:inherit;background:none;border:0;color:var(--blue-mid);text-decoration:underline;cursor:pointer;padding:0;font-size:13.5px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:800;font-size:14px;border:1.5px solid var(--border);background:#fff;border-radius:999px;padding:6px 16px;cursor:pointer;color:var(--ink-mid)}
+.tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--red);color:#fff;font-size:12px}
+.badge{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:1px 8px;white-space:nowrap}
+.b-pre{background:#eee;color:#555}.b-pend{background:var(--amber-pale);color:var(--amber-deep);border:1px solid #efd9a7}.b-act{background:var(--green-pale);color:var(--green-deep)}
+.b-web{background:var(--navy-pale);color:var(--navy)}.b-paper{background:#f1ece2;color:#6b5a35}
+.b-s{background:#e6f0fa;color:var(--blue-mid)}.b-c{background:#fbf1e1;color:var(--amber-deep)}.b-j{background:var(--green-pale);color:var(--green-deep)}
+.app{border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:10px;background:#fff}
+.app .hd{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.app .hd b{font-size:16px;margin-right:4px}
+.app .date{margin-left:auto;font-size:12px;color:var(--ink-light)}
+dl.kv{display:grid;grid-template-columns:7.5em 1fr;gap:3px 10px;margin:10px 0 0;font-size:14px}
+dl.kv dt{color:var(--ink-light);font-size:12.5px;padding-top:2px}
+dl.kv dd{margin:0;word-break:break-all;white-space:pre-wrap}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;margin:10px 0 0;cursor:pointer;font-weight:700}
+.chk input{width:19px;height:19px;margin:2px 0 0;accent-color:var(--green-deep)}
+.empty{text-align:center;color:var(--ink-light);padding:18px 0;font-size:14px}
+table.list{width:100%;border-collapse:collapse;font-size:14px}
+table.list th{text-align:left;font-size:12px;color:var(--ink-light);font-weight:700;border-bottom:1.5px solid var(--border);padding:6px}
+table.list td{border-bottom:1px solid #edf0f4;padding:7px 6px;vertical-align:middle}
+table.list tr.click{cursor:pointer}table.list tr.click:hover{background:#f7f9fc}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.filters button{font:inherit;font-size:13px;font-weight:700;border:1.5px solid var(--border);background:#fff;border-radius:999px;padding:3px 12px;cursor:pointer;color:var(--ink-mid)}
+.filters button.on{border-color:var(--navy);color:var(--navy);background:var(--navy-pale)}
+.mem{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #edf0f4;flex-wrap:wrap}
+.mem .nm{font-weight:700}.mem .ml{font-size:13px;color:var(--ink-light);word-break:break-all}
+.mem .act{margin-left:auto;display:flex;gap:6px}
+.login{max-width:420px;margin:24px auto}
+.msg{border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+.msg.err{background:var(--red-pale);color:#8a1c28;border:1.5px solid #f0b4ba;font-weight:700}
+.msg.ok{background:var(--green-pale);color:var(--green-deep);border:1.5px solid #b9dcc6;font-weight:700}
+.msg.info{background:var(--navy-pale);color:var(--navy)}
+.two{display:grid;grid-template-columns:1fr;gap:0 12px}
+@media(min-width:600px){.two{grid-template-columns:1fr 1fr}}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:92vw;text-align:center}
+.toast.on{opacity:.95}
+.busy{opacity:.55;pointer-events:none}
+.b-ret{background:var(--red-pale);color:var(--red);border:1px solid #f0b4ba}
+.pt-notice{background:#eef2ff;color:#3b5bdb}.pt-event{background:#ebfbee;color:#2f9e44}.pt-urgent{background:#fff5f5;color:#c92a2a}
+.post{border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:10px}
+.post.editing{border-color:var(--navy);background:var(--navy-pale)}
+.post .hd{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.post .date{margin-left:auto;font-size:12px;color:var(--ink-light)}
+.post .txt{margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
+.post .thumb{display:block;max-width:180px;max-height:140px;border-radius:8px;margin-top:6px;object-fit:cover}
+.post .rr{flex:1;min-width:150px;font-size:14px;padding:6px 10px}
+.evlink{margin-top:6px;font-size:13px;background:var(--green-faint);border:1px solid #cfe7d8;color:var(--green-deep);border-radius:8px;padding:5px 9px}
+.evbox{border:1.5px dashed #b9dcc6;border-radius:10px;padding:10px 12px;margin-top:12px;background:var(--green-faint)}
+.guide{margin-top:12px;font-size:13.5px;background:#fafbfc;border:1px solid var(--border);border-radius:10px;padding:8px 12px}
+.guide summary{cursor:pointer;font-weight:700;color:var(--navy)}
+.guide ul{margin:6px 0 0;padding-left:1.3em}
+.filebtn{display:inline-block;margin-top:2px}.filebtn input{display:none}
+.imgprev{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}.imgprev img{max-width:220px;max-height:180px;border-radius:8px;border:1px solid var(--border)}
+.evrow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #edf0f4;flex-wrap:wrap}
+.evrow .d{min-width:5.2em;font-weight:800;color:var(--navy);font-size:14px;line-height:1.3}.evrow .d span{font-weight:500;font-size:12.5px;color:var(--ink-light)}
+.evrow .b{flex:1;min-width:150px}.evrow .act{display:flex;gap:6px}
+details.past{margin-top:8px}details.past summary{cursor:pointer;font-size:13.5px;color:var(--ink-light);font-weight:700}
+</style>
+</head>
+<body>
+<div id="envbar"></div>
+<header class="header"><div class="in">
+  <svg width="26" height="26" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="7" cy="6" r="3"/><circle cx="14" cy="7" r="2.4"/><path d="M1.5 16c0-3 2.5-5 5.5-5s5.5 2 5.5 5v1h-11zM13 17v-1c0-1.6-.5-3-1.5-4.1.8-.4 1.6-.6 2.5-.6 2.5 0 4.5 1.7 4.5 4.2V17z"/></svg>
+  <h1>地域ボード 管理画面<small>社会教育団体・文化サークル</small></h1>
+  <div class="who" id="who"></div>
+</div></header>
+<main class="wrap" id="app"><p class="empty">読み込んでいます…</p></main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ───── 地域ボード 管理画面（board-admin.html） ─────
+   ログイン：Firebase Authentication（メールアドレス＋パスワード）
+   - システム管理者：admins/{uid} がある人。利用申請の承認・差し戻し・紙の申請の代理登録・団体の一覧
+   - 団体の担当者（groupAdmin）／投稿者（poster）：members/{団体ID__メール} がある人
+   承認すると：ログイン用のアカウントを作り（パスワードは誰も知らない仮のもの）、
+              担当者に「パスワード設定のご案内」メールを送る。担当者はメールのリンクからパスワードを決める。 */
+var CONTACT_NAME="読谷村文化センター", CONTACT_TEL="098-982-9292";
+var CATS={j:"自治会",s:"社会教育団体",c:"文化・サークル"};
+var STATUS={preparing:"準備中",pending:"申請中",active:"利用中"};
+var db=null, auth=null, INFO=null, creatorApp=null;
+var me=null;              // {uid,email,verified,isSys,members:[...]}
+var view="loading";       // loading | login | forgot | sys | group | none
+var S={tab:"apps",gfilter:"all",gq:"",openGroup:null,proxy:false,msg:null,busy:false,edit:null,ptype:"notice",img:null,evEdit:null,fresh:false};
+var GROUPS=[], APPS=[], MEMBERS=[], GMEMBERS=[], POSTS=[], EVENTS=[];
+var unsub=[];
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function G(id){for(var i=0;i<GROUPS.length;i++) if(GROUPS[i].id===id) return GROUPS[i];return null;}
+function fmt(ts){if(!ts||!ts.toDate) return "";var d=ts.toDate();return (d.getMonth()+1)+"/"+d.getDate()+" "+d.getHours()+":"+String(d.getMinutes()).padStart(2,"0");}
+function toast(t){var el=document.getElementById("toast");el.textContent=t;el.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(function(){el.classList.remove("on");},2600);}
+function val(id){var el=document.getElementById(id);return el?el.value.trim():"";}
+function normMail(s){return s.replace(/＠/g,"@").replace(/\s/g,"").toLowerCase();}
+function validMail(s){return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)&&s.length<=120;}
+function normTel(s){return s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/[ー－‐−]/g,"-").replace(/\s/g,"");}
+function adminUrl(){return location.origin+location.pathname.replace(/[^\/]*$/,"")+"board-admin.html";}
+function catBadge(c){return '<span class="badge b-'+c+'">'+(CATS[c]||c)+'</span>';}
+function stBadge(s){return '<span class="badge '+({preparing:"b-pre",pending:"b-pend",active:"b-act"}[s]||"b-pre")+'">'+(STATUS[s]||s)+'</span>';}
+function authErr(e){
+  var c=e&&e.code||"";
+  if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"||c==="auth/invalid-login-credentials") return "メールアドレスかパスワードが違います。";
+  if(c==="auth/too-many-requests") return "何度も失敗したため、しばらくログインできません。時間をおいてお試しください。";
+  if(c==="auth/network-request-failed") return "通信できませんでした。電波の状態をお確かめください。";
+  if(c==="auth/invalid-email") return "メールアドレスの形が正しくありません。";
+  return "うまくいきませんでした（"+esc(c||e)+"）。";
+}
+
+/* ── アカウントを作って、パスワード設定のご案内を送る（承認・投稿者の招待で共通） ──
+   自分のログインを切り替えないように、アカウント作成は別の接続（creatorApp）で行う */
+function randomPassword(){var a=new Uint8Array(24);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2);}).join("")+"Aa1!";}
+function ensureAccount(mail){
+  if(!creatorApp) creatorApp=firebase.initializeApp(INFO.config,"creator");
+  var ca=creatorApp.auth();
+  return ca.createUserWithEmailAndPassword(mail,randomPassword()).then(function(){return ca.signOut();},function(e){
+    if(e&&e.code==="auth/email-already-in-use") return; // すでにアカウントがある（別の団体の担当者など）→ そのまま使う
+    throw e;
+  });
+}
+function sendSetupMail(mail){return auth.sendPasswordResetEmail(mail,{url:adminUrl()});}
+
+/* ── 画面 ── */
+function render(){
+  var who=document.getElementById("who");
+  who.innerHTML=me?esc(me.email)+'<br><button onclick="logout()">ログアウト</button>':"";
+  var h="";
+  if(view==="loading") h='<p class="empty">読み込んでいます…</p>';
+  else if(view==="login") h=viewLogin();
+  else if(view==="forgot") h=viewForgot();
+  else if(view==="none") h=viewNone();
+  else h=viewHome();
+  // 画面を描き直しても、入力中の文字が消えないようにする（S.fresh のときは描き直した内容を優先）
+  var app=document.getElementById("app"), keep={}, fid=document.activeElement&&document.activeElement.id;
+  if(!S.fresh) Array.prototype.forEach.call(app.querySelectorAll("input[id],textarea[id],select[id]"),function(el){
+    if(el.type==="file"||el.type==="password") return; keep[el.id]=el.type==="checkbox"?el.checked:el.value;});
+  app.innerHTML=h;
+  if(!S.fresh) Object.keys(keep).forEach(function(id){var el=document.getElementById(id);if(!el) return;if(el.type==="checkbox") el.checked=keep[id]; else el.value=keep[id];});
+  S.fresh=false;
+  if(fid){var f=document.getElementById(fid);if(f&&f.focus&&f.type!=="file") f.focus();}
+  if(typeof updCount==="function") updCount();
+}
+function msgHTML(){return S.msg?'<div class="msg '+S.msg.t+'" role="alert">'+S.msg.h+'</div>':"";}
+function viewLogin(){
+  return '<div class="login"><div class="card"><h2>管理画面にログイン</h2>'
+   +'<p class="note">パスワード設定のご案内メールで決めた、メールアドレスとパスワードでログインします。</p>'+msgHTML()
+   +'<form onsubmit="doLogin();return false"><label class="f" for="lm">メールアドレス</label><input type="email" id="lm" autocomplete="username" inputmode="email">'
+   +'<label class="f" for="lp">パスワード</label><input type="password" id="lp" autocomplete="current-password">'
+   +'<div class="btns"><button class="btn wide" id="lbtn" type="submit">ログイン</button></div></form>'
+   +'<div class="btns" style="justify-content:space-between"><button class="linkbtn" onclick="S.msg=null;view=\'forgot\';render()">パスワードを忘れたとき</button></div></div>'
+   +'<p class="note" style="margin:0 4px">自治会の方は、これまでの管理画面（admin.html）をお使いください。<br>まだ利用の申請をしていない団体は、'+CONTACT_NAME+'（'+CONTACT_TEL+'）へお問い合わせください。</p></div>';
+}
+function viewForgot(){
+  return '<div class="login"><div class="card"><h2>パスワードを設定し直す</h2>'
+   +'<p class="note">登録しているメールアドレスに、パスワードを設定し直すためのメールを送ります。</p>'+msgHTML()
+   +'<form onsubmit="doForgot();return false"><label class="f" for="fm">メールアドレス</label><input type="email" id="fm" autocomplete="username" inputmode="email">'
+   +'<div class="btns"><button class="btn wide" type="submit">メールを送る</button></div></form>'
+   +'<div class="btns"><button class="linkbtn" onclick="S.msg=null;view=\'login\';render()">ログイン画面へもどる</button></div></div></div>';
+}
+function viewNone(){
+  return '<div class="login"><div class="card"><h2>この画面を使う権限がありません</h2>'
+   +'<p>'+esc(me.email)+' は、どの団体にも登録されていません。</p>'
+   +(me.verified?'':'<p class="note">ご案内メールのリンクからパスワードを設定すると、使えるようになります。</p>')
+   +'<p class="note">'+CONTACT_NAME+'（'+CONTACT_TEL+'）へお問い合わせください。</p>'
+   +'<div class="btns"><button class="btn line" onclick="logout()">ログアウト</button></div></div></div>';
+}
+function viewHome(){
+  var tabs=[];
+  if(me.isSys){
+    var n=APPS.filter(function(a){return a.status==="new";}).length;
+    tabs.push(["apps","利用申請"+(n?'<span class="cnt">'+n+'</span>':"")]);
+    tabs.push(["groups","団体の一覧"]);
+  }
+  me.members.forEach(function(m){var n=m.role==="groupAdmin"?groupPendingCount(m.groupId):0;tabs.push(["g:"+m.groupId,esc(m.groupName)+(n?'<span class="cnt">'+n+'</span>':"")]);});
+  if(!tabs.some(function(t){return t[0]===S.tab;})) S.tab=tabs[0][0];
+  var h=tabs.length>1?'<div class="tabs">'+tabs.map(function(t){return '<button class="'+(S.tab===t[0]?"on":"")+'" onclick="setTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join("")+'</div>':"";
+  h+=msgHTML();
+  if(S.tab==="apps") h+=viewApps();
+  else if(S.tab==="groups") h+=viewGroups();
+  else h+=viewGroup(S.tab.slice(2));
+  return '<div class="'+(S.busy?"busy":"")+'">'+h+'</div>';
+}
+
+/* ── システム管理者：利用申請 ── */
+function viewApps(){
+  var list=APPS.filter(function(a){return a.status==="new";}).sort(function(a,b){return (a.createdAt&&a.createdAt.toMillis()||0)-(b.createdAt&&b.createdAt.toMillis()||0);});
+  var h='<div class="card"><h2>利用申請（確認待ち '+list.length+'件）</h2>'
+    +'<p class="note">代表者へ電話で本人確認をしてから「承認する」を押してください。承認すると、担当者のメールアドレスへ「パスワード設定のご案内」が届き、掲示板が「利用中」になります。</p>';
+  if(!list.length) h+='<p class="empty">確認待ちの申請はありません。</p>';
+  list.forEach(function(a){
+    var g=G(a.groupId)||{};
+    h+='<div class="app"><div class="hd"><b>'+esc(a.groupName)+'</b>'+catBadge(a.cat)+'<span class="badge b-pre">'+esc(a.sub)+'</span>'
+      +'<span class="badge '+(a.via==="paper"?"b-paper":"b-web")+'">'+(a.via==="paper"?"紙":"申請ページ")+'</span><span class="date">'+fmt(a.createdAt)+' 受付</span></div>'
+      +'<dl class="kv"><dt>代表者</dt><dd>'+esc(a.repName)+'（<a href="tel:'+esc((a.repTel||"").replace(/-/g,""))+'">'+esc(a.repTel)+'</a>）</dd>'
+      +'<dt>担当者</dt><dd>'+esc(a.staffName)+(a.staffSameAsRep?"（代表者と同じ）":"")+(a.staffTel&&!a.staffSameAsRep?"（"+esc(a.staffTel)+"）":"")+'</dd>'
+      +'<dt>メール</dt><dd><b>'+esc(a.staffMail)+'</b></dd>'
+      +(a.activity?'<dt>主な活動</dt><dd>'+esc(a.activity)+'</dd>':"")
+      +'<dt>投稿者の予定</dt><dd>'+esc({"":"まだ決めていない","1":"1人","2":"2人","3":"3人","4+":"4人以上"}[a.posters||""]||a.posters)+'</dd>'
+      +'<dt>予定の公開</dt><dd>'+(a.share?"村全体のカレンダーにも載せる":"団体の掲示板の中だけ")+'</dd>'
+      +(a.note?'<dt>連絡事項</dt><dd>'+esc(a.note)+'</dd>':"")
+      +(a.enteredBy?'<dt>代理登録</dt><dd>'+esc(a.enteredBy)+'</dd>':"")+'</dl>'
+      +'<label class="chk"><input type="checkbox"'+(a.identityChecked?" checked":"")+' onchange="setChecked(\''+a.groupId+'\',this.checked)">代表者の本人確認ができた'+(a.identityChecked&&a.checkedBy?'<span class="note" style="font-weight:500;margin:0 0 0 6px">（'+esc(a.checkedBy)+' '+fmt(a.checkedAt)+'）</span>':'')+'</label>'
+      +'<div class="btns"><button class="btn ok sm"'+(a.identityChecked?"":" disabled")+' onclick="approve(\''+a.groupId+'\')">承認する</button>'
+      +'<button class="btn ng sm" onclick="returnApp(\''+a.groupId+'\')">差し戻す</button></div></div>';
+  });
+  h+='<div class="btns"><button class="btn line sm" onclick="S.proxy=!S.proxy;render()">'+(S.proxy?"閉じる":"紙の申請書を代わりに登録する")+'</button></div>';
+  if(S.proxy) h+=proxyForm();
+  h+='</div>';
+  var done=APPS.filter(function(a){return a.status==="approved";}).sort(function(a,b){return (b.approvedAt&&b.approvedAt.toMillis()||0)-(a.approvedAt&&a.approvedAt.toMillis()||0);}).slice(0,10);
+  if(done.length){
+    h+='<div class="card"><h2>最近承認した団体</h2><table class="list"><tr><th>団体</th><th>担当者</th><th>承認</th></tr>'
+      +done.map(function(a){return '<tr><td>'+esc(a.groupName)+'</td><td>'+esc(a.staffName)+'<br><span class="note">'+esc(a.staffMail)+'</span></td><td class="note">'+fmt(a.approvedAt)+'<br>'+esc(a.approvedBy||"")+'</td></tr>';}).join("")+'</table></div>';
+  }
+  return h;
+}
+function proxyForm(){
+  var opts='<option value="">団体を選んでください</option>'+["s","c"].map(function(k){
+    return '<optgroup label="'+CATS[k]+'">'+GROUPS.filter(function(g){return g.cat===k&&g.status==="preparing";}).map(function(g){return '<option value="'+esc(g.id)+'">'+esc(g.sub)+'：'+esc(g.name)+'</option>';}).join("")+'</optgroup>';}).join("");
+  return '<div class="app" style="background:#fafbfc"><b>紙の申請書を登録</b><p class="note">申請書の内容を写して登録すると、上の「確認待ち」に並びます。</p>'
+   +'<label class="f" for="pxG">団体（準備中の団体だけ選べます）</label><select id="pxG">'+opts+'</select>'
+   +'<div class="two"><div><label class="f" for="pxRep">代表者のお名前</label><input type="text" id="pxRep"></div><div><label class="f" for="pxTel">代表者の電話番号</label><input type="tel" id="pxTel"></div></div>'
+   +'<label class="chk" style="font-weight:500"><input type="checkbox" id="pxSame" onchange="document.getElementById(\'pxStaffBox\').style.display=this.checked?\'none\':\'\'">担当者は代表者と同じ</label>'
+   +'<div class="two" id="pxStaffBox"><div><label class="f" for="pxStaff">担当者のお名前</label><input type="text" id="pxStaff"></div><div><label class="f" for="pxStaffTel">担当者の電話番号（任意）</label><input type="tel" id="pxStaffTel"></div></div>'
+   +'<label class="f" for="pxMail">担当者のメールアドレス</label><input type="email" id="pxMail" placeholder="申請書に書かれたアドレス">'
+   +'<div class="two"><div><label class="f" for="pxPosters">投稿者の予定人数</label><select id="pxPosters"><option value="">まだ決めていない</option><option value="1">1人</option><option value="2">2人</option><option value="3">3人</option><option value="4+">4人以上</option></select></div>'
+   +'<div><label class="f" for="pxShare">予定の公開</label><select id="pxShare"><option value="1">村全体のカレンダーにも載せる</option><option value="0">団体の掲示板の中だけ</option></select></div></div>'
+   +'<label class="f" for="pxAct">主な活動（任意）</label><input type="text" id="pxAct">'
+   +'<label class="f" for="pxNote">連絡事項（任意）</label><input type="text" id="pxNote">'
+   +'<p class="note">メールアドレスがない団体は、まず担当者を決めていただくか、団体用の Gmail 作りをお手伝いしてから登録してください。</p>'
+   +'<div class="btns"><button class="btn sm" onclick="proxySubmit()">確認待ちに登録する</button></div></div>';
+}
+
+/* ── システム管理者：団体の一覧 ── */
+function viewGroups(){
+  var f=S.gfilter, q=S.gq;
+  var list=GROUPS.filter(function(g){
+    if(f==="active"||f==="pending"||f==="preparing"){ if(g.status!==f) return false; }
+    else if(f!=="all"&&g.cat!==f) return false;
+    return !q||g.name.indexOf(q)>=0;
+  });
+  var cnt=function(s){return GROUPS.filter(function(g){return g.status===s;}).length;};
+  var h='<div class="card"><h2>団体の一覧</h2><p class="note">利用中 '+cnt("active")+'／申請中 '+cnt("pending")+'／準備中 '+cnt("preparing")+'（全'+GROUPS.length+'団体。自治会は、並行期間中は今の自治会ボードで運用）</p>'
+    +'<div class="filters">'+[["all","すべて"],["s","社会教育団体"],["c","文化・サークル"],["j","自治会"],["active","利用中"],["pending","申請中"],["preparing","準備中"]].map(function(x){return '<button class="'+(f===x[0]?"on":"")+'" onclick="S.gfilter=\''+x[0]+'\';S.openGroup=null;render()">'+x[1]+'</button>';}).join("")+'</div>'
+    +'<input type="text" id="gq" placeholder="団体名で絞り込む" value="'+esc(q)+'" oninput="S.gq=this.value;renderKeepFocus(\'gq\')">'
+    +'<table class="list" style="margin-top:8px"><tr><th>団体</th><th>分類</th><th>状態</th><th>担当者・投稿者</th></tr>';
+  list.forEach(function(g){
+    var ms=MEMBERS.filter(function(m){return m.groupId===g.id;});
+    h+='<tr class="'+(g.cat!=="j"?"click":"")+'" onclick="'+(g.cat!=="j"?"toggleGroup('"+g.id+"')":"")+'"><td><b>'+esc(g.name)+'</b></td><td>'+catBadge(g.cat)+'</td><td>'+stBadge(g.status)+'</td><td class="note">'+(g.cat==="j"?"—":ms.length?ms.length+"人":"")+'</td></tr>';
+    if(S.openGroup===g.id) h+='<tr><td colspan="4" style="background:#fafbfc">'+groupDetail(g,ms)+'</td></tr>';
+  });
+  if(!list.length) h+='<tr><td colspan="4" class="empty">該当する団体はありません</td></tr>';
+  h+='</table>';
+  h+='<div class="btns"><label class="btn line sm filebtn">団体をまとめて登録する（ファイルを選ぶ）<input type="file" accept=".json,application/json" onchange="importPick(this)"></label></div>'
+    +'<p class="note">はじめの準備用です。まだ登録されていない団体だけを足します。登録済みの団体は変わりません。</p>';
+  return h+'</div>';
+}
+/* 団体をまとめて登録（groups-seed.json）。登録済みの団体は上書きしない */
+function checkImport(list){
+  var seen={};
+  if(!Array.isArray(list)||!list.length) throw new Error("団体の一覧ではありません");
+  if(list.length>400) throw new Error("一度に登録できるのは400団体までです");
+  return list.map(function(x,i){
+    var n=(i+1)+"件目：";
+    if(!x||!/^[a-z0-9-]{2,40}$/.test(x.id||"")) throw new Error(n+"IDが正しくありません");
+    if(seen[x.id]) throw new Error(n+"ID「"+x.id+"」が重なっています"); seen[x.id]=1;
+    if(!CATS.hasOwnProperty(x.cat)||typeof x.name!=="string"||!x.name.trim()||typeof x.sub!=="string"||!x.sub||typeof x.order!=="number") throw new Error(n+"「"+(x.name||x.id)+"」の内容が足りません");
+    var d={name:x.name.trim(),cat:x.cat,sub:x.sub,order:x.order,status:x.cat==="j"?"active":"preparing"};
+    if(x.no!=null) d.no=x.no; if(x.activity) d.activity=String(x.activity);
+    return {id:x.id,d:d};
+  });
+}
+function importPick(inp){
+  var f=inp.files&&inp.files[0]; if(!f) return;
+  f.text().then(function(t){return checkImport(JSON.parse(t));}).then(function(list){
+    // 画面の表示ではなく、DBの今の中身と見比べる（読み込み前に上書きしないため）
+    return db.collection("groups").get({source:"server"}).then(function(s){
+      var have={}; s.forEach(function(d){have[d.id]=1;});
+      var add=list.filter(function(x){return !have[x.id];}), c=function(k){return add.filter(function(x){return x.d.cat===k;}).length;};
+      if(!add.length){setMsg("info","ファイルの "+list.length+"団体は、すべて登録済みです。");render();return;}
+      if(!confirm("接続先："+INFO.projectId+(INFO.env==="prod"?"（本番）":"（練習用）")+"\n\n新しく "+add.length+"団体を登録します。\n自治会 "+c("j")+"／社会教育団体 "+c("s")+"／文化・サークル "+c("c")+"\n（登録済みの "+(list.length-add.length)+"団体は変わりません）\n\nよろしいですか？")) return;
+      var b=db.batch(), now=firebase.firestore.FieldValue.serverTimestamp();
+      add.forEach(function(x){x.d.createdAt=now;b.set(db.collection("groups").doc(x.id),x.d);});
+      return b.commit().then(function(){setMsg("ok",add.length+"団体を登録しました。");render();window.scrollTo(0,0);});
+    });
+  }).catch(function(e){console.warn(e);setMsg("err","登録できませんでした（"+esc(e.message||e)+"）。");render();window.scrollTo(0,0);});
+  inp.value="";
+}
+function groupDetail(g,ms){
+  var h='<div style="padding:4px 2px">';
+  if(!ms.length) h+='<p class="note">まだメンバーはいません（承認するとここに担当者が入ります）。</p>';
+  ms.forEach(function(m){
+    h+='<div class="mem"><span class="badge '+(m.role==="groupAdmin"?"b-act":"b-pre")+'">'+(m.role==="groupAdmin"?"担当者":"投稿者")+'</span><span class="nm">'+esc(m.name)+'</span><span class="ml">'+esc(m.email)+'</span>'
+      +'<span class="act"><button class="btn line sm" onclick="event.stopPropagation();resend(\''+esc(m.email)+'\')">案内メールを再送</button></span></div>';
+  });
+  return h+'</div>';
+}
+function renderKeepFocus(id){var el=document.getElementById(id),p=el?el.selectionStart:0;render();var n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(p,p);}catch(e){}}}
+
+/* ── 団体の担当者・投稿者 ── */
+/* ══ 団体の画面（担当者・投稿者）：記事と予定 ══ */
+var PTYPES={notice:"お知らせ",event:"イベント",urgent:"緊急"};
+var PST={draft:"下書き",pending:"確認待ち",published:"公開中",returned:"差し戻し"};
+var WD=["日","月","火","水","木","金","土"];
+var GUIDE='<details class="guide"><summary>投稿前の確認事項（タップで開く）</summary><ul><li>個人の氏名・住所・電話番号・顔写真は、本人の了承を得てから載せる</li><li>営利目的の宣伝、政治・宗教の勧誘は載せない</li><li>日時・場所・問い合わせ先に間違いがないか確かめる</li><li>他の人の写真や文章を無断で使わない</li></ul></details>';
+var TEXT_MAX=140;
+function myRole(gid){var m=me.members.filter(function(x){return x.groupId===gid;})[0];return m?m.role:null;}
+function myName(gid){var m=me.members.filter(function(x){return x.groupId===gid;})[0];return m?m.name:"";}
+function PP(id){for(var i=0;i<POSTS.length;i++) if(POSTS[i].id===id) return POSTS[i];return null;}
+function EV(id){for(var i=0;i<EVENTS.length;i++) if(EVENTS[i].id===id) return EVENTS[i];return null;}
+function tms(x){return x&&x.toMillis?x.toMillis():0;}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function fmtDay(s){if(!s) return "";var p=s.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]);return (+p[1])+"/"+(+p[2])+"（"+WD[d.getDay()]+"）";}
+function pstBadge(s){return '<span class="badge '+({draft:"b-pre",pending:"b-pend",published:"b-act",returned:"b-ret"}[s]||"b-pre")+'">'+(PST[s]||s)+'</span>';}
+function ptBadge(t){return '<span class="badge pt-'+t+'">'+(PTYPES[t]||t)+'</span>';}
+function groupPendingCount(gid){return POSTS.filter(function(p){return p.groupId===gid&&p.status==="pending";}).length;}
+
+function viewGroup(gid){
+  var m=me.members.filter(function(x){return x.groupId===gid;})[0], g=G(gid)||{name:m.groupName};
+  var isAdmin=m.role==="groupAdmin";
+  var h='<div class="card"><h2>'+esc(g.name)+(g.cat?catBadge(g.cat):"")+(g.status?stBadge(g.status):"")+'</h2>'
+    +'<p class="note">あなたの役割：<b>'+(isAdmin?"担当者（団体管理者）":"投稿者")+'</b>　'
+    +(isAdmin?"記事を公開したり、投稿者から届いた記事を確認したり、予定を登録したりできます。":"記事を書いて、担当者に確認を依頼できます。担当者が確認すると、住民の画面に公開されます。")+'</p></div>';
+  h+=composeCard(gid,isAdmin);
+  if(isAdmin) h+=pendingCard(gid);
+  h+=postsCard(gid,isAdmin);
+  if(isAdmin) h+=eventsCard(gid)+membersCard(gid);
+  return h;
+}
+
+/* ── 記事を書く・直す ── */
+function composeCard(gid,isAdmin){
+  var e=S.edit?PP(S.edit):null; if(e&&e.groupId!==gid) e=null;
+  var g=G(gid)||{}, t=S.ptype||"notice", pub=e&&e.status==="published";
+  var h='<div class="card" id="compose"><h2>'+(e?"記事を直す":"新しい記事を書く")+(e?pstBadge(e.status):"")+'</h2>';
+  if(e&&e.status==="returned"&&e.returnReason) h+='<div class="msg err">担当者からのコメント：'+esc(e.returnReason)+'</div>';
+  h+='<label class="f" for="pType">種類</label><select id="pType" onchange="S.ptype=this.value;document.getElementById(\'pEvBox\').style.display=this.value===\'event\'?\'\':\'none\'">'
+    +Object.keys(PTYPES).map(function(k){return '<option value="'+k+'"'+(t===k?" selected":"")+'>'+PTYPES[k]+'</option>';}).join("")+'</select>'
+    +'<label class="f" for="pText">本文（'+TEXT_MAX+'文字まで）</label><textarea id="pText" maxlength="'+TEXT_MAX+'" oninput="updCount()" placeholder="例：エイサーの練習を再開します。">'+(e?esc(e.text):"")+'</textarea>'
+    +'<div class="note" style="text-align:right" id="pCount"></div>'
+    +'<label class="f">写真（任意・1枚）</label>'
+    +(S.img?'<div class="imgprev"><img src="'+esc(S.img)+'" alt="選んだ写真"><button class="btn ng sm" onclick="S.img=null;render()">写真を外す</button></div>'
+      :'<label class="btn line sm filebtn">写真を選ぶ<input type="file" accept="image/*" onchange="pickImg(this)"></label>');
+  // イベントの日時・場所
+  h+='<div id="pEvBox" style="'+(t==="event"?"":"display:none")+'"><div class="evbox">';
+  if(e&&e.eventId){
+    var ev=EV(e.eventId);
+    h+='<p class="note" style="margin:0">この記事は予定とつながっています'+(ev?'：<b>'+fmtDay(ev.date)+' '+esc(ev.time)+'</b>　'+esc(ev.title):'')+'。日時や場所は、下の「予定（カレンダー）」から直してください。</p>';
+  }else{
+    var d=(e&&e.event)||{};
+    h+='<p class="note" style="margin:0 0 4px">'+(isAdmin?"公開すると、この予定が団体のカレンダーにも載ります。":"担当者が確認して公開すると、この予定が団体のカレンダーにも載ります。")+'</p>'
+      +'<label class="f" for="pEvTitle">カレンダーに出す名前</label><input type="text" id="pEvTitle" maxlength="60" placeholder="例：クリスマス会" value="'+esc(d.title||"")+'">'
+      +'<div class="two"><div><label class="f" for="pEvDate">日付</label><input type="date" id="pEvDate" value="'+esc(d.date||"")+'"></div>'
+      +'<div><label class="f" for="pEvTime">時刻（任意）</label><input type="time" id="pEvTime" value="'+esc(d.time||"")+'"></div></div>'
+      +'<label class="f" for="pEvPlace">場所（任意）</label><input type="text" id="pEvPlace" maxlength="60" placeholder="例：文化センター" value="'+esc(d.place||"")+'">'
+      +'<label class="chk" style="font-weight:500"><input type="checkbox" id="pEvShare"'+((d.share!=null?d.share:g.calShare!==false)?" checked":"")+'>村全体のカレンダーにも載せる</label>';
+  }
+  h+='</div></div>';
+  if(!pub) h+=GUIDE+'<label class="chk"><input type="checkbox" id="pGuide">確認事項を読みました</label>';
+  h+='<div class="btns">';
+  if(pub) h+='<button class="btn ok" onclick="submitPost(\''+gid+'\',\'save\')">保存する（公開中のまま）</button>';
+  else if(isAdmin) h+='<button class="btn ok" onclick="submitPost(\''+gid+'\',\'publish\')">公開する</button><button class="btn line" onclick="submitPost(\''+gid+'\',\'draft\')">下書き保存</button>';
+  else h+='<button class="btn" onclick="submitPost(\''+gid+'\',\'pending\')">'+(e&&e.status==="returned"?"直して確認を依頼する":"担当者に確認を依頼する")+'</button><button class="btn line" onclick="submitPost(\''+gid+'\',\'draft\')">下書き保存</button>';
+  if(e) h+='<button class="linkbtn" onclick="cancelEdit()">直すのをやめる</button>';
+  h+='</div></div>';
+  return h;
+}
+function updCount(){var t=document.getElementById("pText"),c=document.getElementById("pCount");if(t&&c){c.textContent=t.value.length+" / "+TEXT_MAX+"文字";}}
+function pickImg(inp){
+  var f=inp.files&&inp.files[0]; if(!f) return;
+  resizeImage(f).then(function(u){S.img=u;render();}).catch(function(){toast("この写真は読み込めませんでした");});
+}
+function resizeImage(file){
+  return new Promise(function(res,rej){
+    var r=new FileReader();
+    r.onload=function(){var img=new Image();
+      img.onload=function(){var mx=800,w=img.width,h=img.height;
+        if(w>mx||h>mx){if(w>=h){h=Math.round(h*mx/w);w=mx;}else{w=Math.round(w*mx/h);h=mx;}}
+        var c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);res(c.toDataURL("image/jpeg",0.72));};
+      img.onerror=rej;img.src=r.result;};
+    r.onerror=rej;r.readAsDataURL(file);
+  });
+}
+function startEdit(id){
+  var p=PP(id); if(!p) return;
+  S.edit=id;S.ptype=p.category||"notice";S.img=p.imageUrl||null;S.fresh=true;S.msg=null;render();
+  var c=document.getElementById("compose");if(c) c.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function cancelEdit(){S.edit=null;S.ptype="notice";S.img=null;S.fresh=true;render();}
+function submitPost(gid,mode){
+  var g=G(gid)||{}, e=S.edit?PP(S.edit):null, now=firebase.firestore.FieldValue.serverTimestamp();
+  var text=val("pText"), type=val("pType")||"notice";
+  if(!text){toast("本文を入力してください");return;}
+  if(text.length>TEXT_MAX){toast("本文は"+TEXT_MAX+"文字までです");return;}
+  if(mode!=="draft"&&mode!=="save"&&!(document.getElementById("pGuide")||{}).checked){toast("確認事項を読んで、チェックを入れてください");return;}
+  var d=e?Object.assign({},e):{groupId:gid,groupName:g.name||"",cat:g.cat||"",authorEmail:me.email,authorName:myName(gid),likes:0,createdAt:now};
+  delete d.id;
+  d.text=text;d.category=type;d.updatedAt=now;
+  if(S.img) d.imageUrl=S.img; else delete d.imageUrl;
+  var ev=null;
+  if(type==="event"&&!d.eventId){
+    ev={title:val("pEvTitle"),date:val("pEvDate"),time:val("pEvTime"),place:val("pEvPlace"),share:!!(document.getElementById("pEvShare")||{}).checked};
+    if(mode!=="draft"&&(!ev.title||!ev.date)){toast("カレンダーに出す名前と日付を入力してください");return;}
+    d.event=ev;
+  }else if(type!=="event") delete d.event;
+  var b=db.batch(), ref=e?db.collection("posts").doc(e.id):db.collection("posts").doc();
+  if(mode==="draft"){d.status="draft";}
+  else if(mode==="pending"){d.status="pending";delete d.returnReason;}
+  else if(mode==="publish"){
+    d.status="published";d.publishedAt=now;d.timestamp=now;d.reviewedBy=me.email;delete d.returnReason;
+    if(d.event){var er=db.collection("events").doc();b.set(er,eventDoc(gid,d.event,ref.id));d.eventId=er.id;delete d.event;}
+  }
+  b.set(ref,d);
+  S.busy=true;render();
+  b.commit().then(function(){
+    S.busy=false;S.edit=null;S.ptype="notice";S.img=null;S.fresh=true;
+    toast({draft:"下書きを保存しました",pending:"担当者に確認を依頼しました",publish:"公開しました。住民の画面に表示されます",save:"保存しました"}[mode]);
+    render();
+  }).catch(function(err){S.busy=false;console.warn(err);setMsg("err","保存できませんでした（"+esc(err.code||err)+"）。");render();window.scrollTo(0,0);});
+}
+function eventDoc(gid,ev,postId){
+  var g=G(gid)||{}, x={groupId:gid,groupName:g.name||"",title:ev.title,date:ev.date,time:ev.time||"",place:ev.place||"",share:!!ev.share,
+    createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:me.email};
+  if(postId) x.postId=postId;
+  return x;
+}
+
+/* ── 担当者：確認待ちの記事 ── */
+function pendingCard(gid){
+  var list=POSTS.filter(function(p){return p.groupId===gid&&p.status==="pending";}).sort(function(a,b){return tms(a.updatedAt)-tms(b.updatedAt);});
+  var h='<div class="card"><h2>確認待ちの記事（'+list.length+'件）</h2>';
+  if(!list.length) h+='<p class="empty">確認待ちの記事はありません。</p>';
+  list.forEach(function(p){
+    h+='<div class="post">'+postBody(p)
+      +'<div class="btns"><button class="btn ok sm" onclick="approvePost(\''+p.id+'\')">確認して公開する</button>'
+      +'<input type="text" id="rr-'+p.id+'" class="rr" placeholder="差し戻す理由" aria-label="差し戻す理由"><button class="btn ng sm" onclick="returnPost(\''+p.id+'\')">差し戻す</button></div></div>';
+  });
+  return h+'</div>';
+}
+function postBody(p){
+  var ev=p.eventId?EV(p.eventId):null;
+  return '<div class="hd">'+ptBadge(p.category)+pstBadge(p.status)+'<span class="note">'+esc(p.authorName||p.authorEmail)+'</span><span class="date">'+fmt(p.status==="published"?p.timestamp:p.updatedAt)+'</span></div>'
+    +'<div class="txt">'+esc(p.text)+'</div>'
+    +(p.imageUrl?'<img class="thumb" src="'+esc(p.imageUrl)+'" alt="添付写真">':"")
+    +(p.event?'<div class="evlink">公開すると予定を追加：<b>'+fmtDay(p.event.date)+' '+esc(p.event.time||"")+'</b>　'+esc(p.event.title)+(p.event.place?'（'+esc(p.event.place)+'）':"")+'</div>':"")
+    +(ev?'<div class="evlink">予定とつながっています：<b>'+fmtDay(ev.date)+' '+esc(ev.time||"")+'</b>　'+esc(ev.title)+'</div>':"")
+    +(p.status==="returned"&&p.returnReason?'<div class="msg err" style="margin:6px 0 0;font-weight:500">差し戻しの理由：'+esc(p.returnReason)+'</div>':"");
+}
+function approvePost(id){
+  var p=PP(id); if(!p) return;
+  var now=firebase.firestore.FieldValue.serverTimestamp(), b=db.batch(), del=firebase.firestore.FieldValue.delete();
+  var u={status:"published",publishedAt:now,timestamp:now,reviewedBy:me.email,updatedAt:now,returnReason:del};
+  if(p.event&&!p.eventId){var er=db.collection("events").doc();b.set(er,eventDoc(p.groupId,p.event,id));u.eventId=er.id;u.event=del;}
+  b.update(db.collection("posts").doc(id),u);
+  S.busy=true;render();
+  b.commit().then(function(){S.busy=false;toast(p.event?"公開しました。予定もカレンダーに追加しました":"公開しました。住民の画面に表示されます");render();})
+   .catch(function(e){S.busy=false;setMsg("err","公開できませんでした（"+esc(e.code||e)+"）。");render();});
+}
+function returnPost(id){
+  var r=val("rr-"+id); if(!r){toast("差し戻す理由を入力してください");return;}
+  db.collection("posts").doc(id).update({status:"returned",returnReason:r,reviewedBy:me.email,updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+   .then(function(){toast("差し戻しました。書いた方の画面に理由が表示されます");}).catch(function(e){toast("差し戻せませんでした（"+(e.code||e)+"）");});
+}
+function unpublishPost(id){
+  if(!confirm("この記事の公開をやめて、下書きにもどします。住民の画面から見えなくなります。よろしいですか？")) return;
+  db.collection("posts").doc(id).update({status:"draft",updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+   .then(function(){toast("公開をやめて、下書きにもどしました");}).catch(function(e){toast("できませんでした（"+(e.code||e)+"）");});
+}
+function deletePost(id){
+  var p=PP(id); if(!p) return;
+  if(!confirm("この記事を削除します。元にはもどせません。"+(p.eventId?"\n（つながっている予定はカレンダーに残ります）":"")+"\nよろしいですか？")) return;
+  db.collection("posts").doc(id).delete().then(function(){if(S.edit===id) cancelEdit();toast("削除しました");}).catch(function(e){toast("削除できませんでした（"+(e.code||e)+"）");});
+}
+function sendForReview(id){
+  db.collection("posts").doc(id).update({status:"pending",returnReason:firebase.firestore.FieldValue.delete(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+   .then(function(){toast("担当者に確認を依頼しました");}).catch(function(e){toast("できませんでした（"+(e.code||e)+"）");});
+}
+
+/* ── 記事の一覧 ── */
+function postsCard(gid,isAdmin){
+  var list=POSTS.filter(function(p){return p.groupId===gid&&(isAdmin?p.status!=="pending":p.authorEmail===me.email);})
+    .sort(function(a,b){return Math.max(tms(b.updatedAt),tms(b.timestamp))-Math.max(tms(a.updatedAt),tms(a.timestamp));});
+  var h='<div class="card"><h2>'+(isAdmin?"団体の記事":"自分の記事")+'</h2>';
+  if(!list.length) h+='<p class="empty">まだ記事はありません。</p>';
+  list.forEach(function(p){
+    var mine=p.authorEmail===me.email, acts=[];
+    if(isAdmin){
+      acts.push('<button class="btn line sm" onclick="startEdit(\''+p.id+'\')">直す</button>');
+      if(p.status==="published") acts.push('<button class="btn line sm" onclick="unpublishPost(\''+p.id+'\')">公開をやめる</button>');
+      acts.push('<button class="btn ng sm" onclick="deletePost(\''+p.id+'\')">削除</button>');
+    }else if(mine&&p.status!=="published"){
+      acts.push('<button class="btn line sm" onclick="startEdit(\''+p.id+'\')">直す</button>');
+      if(p.status==="draft") acts.push('<button class="btn sm" onclick="sendForReview(\''+p.id+'\')">確認を依頼する</button>');
+      acts.push('<button class="btn ng sm" onclick="deletePost(\''+p.id+'\')">削除</button>');
+    }
+    h+='<div class="post'+(S.edit===p.id?" editing":"")+'">'+postBody(p)+(acts.length?'<div class="btns">'+acts.join("")+'</div>':"")+'</div>';
+  });
+  if(!isAdmin) h+='<p class="note">公開された記事を直したいときは、担当者にご連絡ください。</p>';
+  return h+'</div>';
+}
+
+/* ── 担当者：予定（カレンダー） ── */
+function eventsCard(gid){
+  var all=EVENTS.filter(function(x){return x.groupId===gid;}).sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time);});
+  var t=today(), up=all.filter(function(x){return x.date>=t;}), past=all.filter(function(x){return x.date<t;}).reverse();
+  var h='<div class="card" id="evcard"><h2>予定（カレンダー）</h2><p class="note">ここに登録した予定は、団体の掲示板のカレンダーに載ります。「村全体のカレンダーにも載せる」にした予定は、村全体のカレンダーにも載ります。</p>';
+  if(!up.length) h+='<p class="empty">これからの予定はありません。</p>';
+  up.forEach(function(x){h+=eventRow(x);});
+  if(past.length) h+='<details class="past"><summary>終わった予定（'+past.length+'件）</summary>'+past.map(eventRow).join("")+'</details>';
+  var e=S.evEdit?EV(S.evEdit):null;
+  h+='<div class="app" style="background:#fafbfc"><b>'+(e?"予定を直す":"予定を追加する")+'</b>'
+    +'<label class="f" for="eTitle">予定の名前</label><input type="text" id="eTitle" maxlength="60" placeholder="例：定期練習" value="'+esc(e?e.title:"")+'">'
+    +'<div class="two"><div><label class="f" for="eDate">日付</label><input type="date" id="eDate" value="'+esc(e?e.date:"")+'"></div>'
+    +'<div><label class="f" for="eTime">時刻（任意）</label><input type="time" id="eTime" value="'+esc(e?e.time:"")+'"></div></div>'
+    +'<label class="f" for="ePlace">場所（任意）</label><input type="text" id="ePlace" maxlength="60" value="'+esc(e?e.place:"")+'">'
+    +'<label class="chk" style="font-weight:500"><input type="checkbox" id="eShare"'+((e?e.share:(G(gid)||{}).calShare!==false)?" checked":"")+'>村全体のカレンダーにも載せる</label>'
+    +'<div class="btns"><button class="btn sm" onclick="saveEvent(\''+gid+'\')">'+(e?"保存する":"追加する")+'</button>'
+    +(e?'<button class="linkbtn" onclick="S.evEdit=null;S.fresh=true;render()">直すのをやめる</button>':"")+'</div>'
+    +(e&&e.postId?'<p class="note">この予定はお知らせ記事とつながっています。直すと、住民の画面の記事にも新しい日時が表示されます。</p>':"")+'</div>';
+  return h+'</div>';
+}
+function eventRow(x){
+  return '<div class="evrow"><div class="d">'+fmtDay(x.date)+(x.time?'<br><span>'+esc(x.time)+'</span>':"")+'</div>'
+    +'<div class="b"><b>'+esc(x.title)+'</b>'+(x.place?'<span class="note">　'+esc(x.place)+'</span>':"")
+    +'<div><span class="badge '+(x.share?"b-act":"b-pre")+'">'+(x.share?"村全体にも掲載":"団体の中だけ")+'</span>'+(x.postId?' <span class="badge b-web">記事あり</span>':"")+'</div></div>'
+    +'<div class="act"><button class="btn line sm" onclick="editEvent(\''+x.id+'\')">直す</button><button class="btn ng sm" onclick="deleteEvent(\''+x.id+'\')">削除</button></div></div>';
+}
+function editEvent(id){S.evEdit=id;S.fresh=true;render();var c=document.getElementById("eTitle");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});}}
+function saveEvent(gid){
+  var x={title:val("eTitle"),date:val("eDate"),time:val("eTime"),place:val("ePlace"),share:document.getElementById("eShare").checked};
+  if(!x.title||!x.date){toast("予定の名前と日付を入力してください");return;}
+  var p=S.evEdit?db.collection("events").doc(S.evEdit).update(Object.assign(x,{updatedAt:firebase.firestore.FieldValue.serverTimestamp()}))
+               :db.collection("events").add(eventDoc(gid,x,null));
+  var editing=!!S.evEdit;
+  p.then(function(){S.evEdit=null;S.fresh=true;toast(editing?"予定を直しました":"予定を追加しました");render();})
+   .catch(function(e){toast("保存できませんでした（"+(e.code||e)+"）");});
+}
+function deleteEvent(id){
+  var x=EV(id); if(!x) return;
+  if(!confirm("「"+x.title+"」（"+fmtDay(x.date)+"）をカレンダーから削除します。よろしいですか？"+(x.postId?"\n（つながっている記事は残ります）":""))) return;
+  db.collection("events").doc(id).delete().then(function(){if(S.evEdit===id){S.evEdit=null;}toast("予定を削除しました");}).catch(function(e){toast("削除できませんでした（"+(e.code||e)+"）");});
+}
+
+/* ── 担当者：メンバー ── */
+function membersCard(gid){
+    var ms=GMEMBERS.filter(function(x){return x.groupId===gid;});
+  var h='<div class="card"><h2>メンバー</h2><p class="note">投稿者は、お知らせを書いて担当者に送れる人です。担当者が確認してから公開されます。</p>';
+    ms.forEach(function(x){
+      h+='<div class="mem"><span class="badge '+(x.role==="groupAdmin"?"b-act":"b-pre")+'">'+(x.role==="groupAdmin"?"担当者":"投稿者")+'</span><span class="nm">'+esc(x.name)+'</span><span class="ml">'+esc(x.email)+'</span>'
+        +(x.role==="poster"?'<span class="act"><button class="btn line sm" onclick="resend(\''+esc(x.email)+'\')">案内メールを再送</button><button class="btn ng sm" onclick="removePoster(\''+esc(x.id)+'\',\''+esc(x.name)+'\')">外す</button></span>':"")+'</div>';
+    });
+    h+='<h2 style="margin-top:16px;font-size:15px">投稿者を招待する</h2>'
+      +'<div class="two"><div><label class="f" for="ivName">お名前</label><input type="text" id="ivName" placeholder="例：読谷 太郎"></div>'
+      +'<div><label class="f" for="ivMail">メールアドレス</label><input type="email" id="ivMail" inputmode="email"></div></div>'
+      +'<p class="note">招待すると、その方に「パスワード設定のご案内」メールが届きます。見当たらないときは、迷惑メールのフォルダも見ていただくようお伝えください。携帯会社のメールは届かないことがあるので、できれば Gmail などをお使いください。</p>'
+      +'<div class="btns"><button class="btn sm" onclick="invitePoster(\''+gid+'\')">招待する</button></div></div>';
+    h+='<p class="note">担当者が替わるときは、'+CONTACT_NAME+'（'+CONTACT_TEL+'）へご連絡ください。</p>';
+  return h;
+}
+
+/* ── 操作 ── */
+function setTab(t){S.tab=t;S.msg=null;S.edit=null;S.ptype="notice";S.img=null;S.evEdit=null;S.fresh=true;render();window.scrollTo(0,0);}
+function toggleGroup(id){S.openGroup=S.openGroup===id?null:id;render();}
+function setMsg(t,h){S.msg={t:t,h:h};}
+function doLogin(){
+  var m=normMail(val("lm")), p=document.getElementById("lp").value;
+  if(!m||!p){setMsg("err","メールアドレスとパスワードを入力してください。");render();return;}
+  var b=document.getElementById("lbtn");b.disabled=true;b.textContent="ログインしています…";
+  auth.signInWithEmailAndPassword(m,p).catch(function(e){setMsg("err",authErr(e));view="login";render();document.getElementById("lm").value=m;});
+}
+function doForgot(){
+  var m=normMail(val("fm"));
+  if(!validMail(m)){setMsg("err","メールアドレスの形が正しくありません。");render();return;}
+  sendSetupMail(m).then(function(){setMsg("ok","メールを送りました（登録されているアドレスの場合）。届いたメールのリンクから、新しいパスワードを決めてください。迷惑メールのフォルダもご確認ください。");render();})
+   .catch(function(e){setMsg("err",authErr(e));render();});
+}
+function logout(){auth.signOut();}
+function setChecked(gid,v){
+  db.collection("applications").doc(gid).update(v?{identityChecked:true,checkedBy:me.email,checkedAt:firebase.firestore.FieldValue.serverTimestamp()}:{identityChecked:false,checkedBy:firebase.firestore.FieldValue.delete(),checkedAt:firebase.firestore.FieldValue.delete()})
+   .catch(function(e){toast("保存できませんでした");console.warn(e);});
+}
+function approve(gid){
+  var a=APPS.filter(function(x){return x.groupId===gid;})[0]; if(!a) return;
+  var mail=normMail(a.staffMail);
+  if(!confirm("「"+a.groupName+"」を承認します。\n\n担当者："+a.staffName+"\nメール："+mail+"\n\nこのメールアドレスに「パスワード設定のご案内」を送ります。よろしいですか？")) return;
+  S.busy=true;S.msg=null;render();
+  var now=firebase.firestore.FieldValue.serverTimestamp(), step="account";
+  ensureAccount(mail).then(function(){
+    step="db";
+    var b=db.batch();
+    b.update(db.collection("groups").doc(gid),{status:"active",activatedAt:now,calShare:a.share!==false});
+    b.update(db.collection("applications").doc(gid),{status:"approved",approvedAt:now,approvedBy:me.email});
+    b.set(db.collection("members").doc(gid+"__"+mail),{groupId:gid,groupName:a.groupName,email:mail,name:a.staffName,role:"groupAdmin",createdAt:now,createdBy:me.email});
+    return b.commit();
+  }).then(function(){
+    step="mail"; return sendSetupMail(mail);
+  }).then(function(){
+    S.busy=false; setMsg("ok","「"+esc(a.groupName)+"」を承認しました。"+esc(mail)+" に「パスワード設定のご案内」を送りました。<br>迷惑メールに入ることがあります。担当者の方へ「届かないときは、迷惑メールのフォルダも見てください」とお伝えください。");render();window.scrollTo(0,0);
+  }).catch(function(e){
+    S.busy=false; console.warn(step,e);
+    setMsg("err",step==="mail"?"承認はできましたが、案内メールを送れませんでした。「団体の一覧」からこの団体を開き、「案内メールを再送」を押してください。（"+esc(e.code||e)+"）"
+      :step==="account"?"ログイン用のアカウントを作れませんでした。メールアドレスを確かめてください。（"+esc(e.code||e)+"）"
+      :"保存できませんでした。もう一度お試しください。（"+esc(e.code||e)+"）");
+    render();window.scrollTo(0,0);
+  });
+}
+function returnApp(gid){
+  var a=APPS.filter(function(x){return x.groupId===gid;})[0]; if(!a) return;
+  var reason=prompt("「"+a.groupName+"」の申請を差し戻します。\n理由を書いてください（記録に残ります。団体へは電話でお伝えください）。","");
+  if(reason===null) return;
+  S.busy=true;render();
+  var now=firebase.firestore.FieldValue.serverTimestamp(), copy=Object.assign({},a);
+  delete copy.id;
+  copy.status="returned";copy.returnedAt=now;copy.returnedBy=me.email;copy.returnReason=reason.trim();
+  var b=db.batch();
+  b.set(db.collection("applicationsLog").doc(),copy);
+  b.delete(db.collection("applications").doc(gid));
+  b.update(db.collection("groups").doc(gid),{status:"preparing"});
+  b.commit().then(function(){S.busy=false;setMsg("ok","「"+esc(a.groupName)+"」を差し戻しました。団体は「準備中」にもどり、もう一度申請できます。");render();})
+   .catch(function(e){S.busy=false;setMsg("err","差し戻しできませんでした（"+esc(e.code||e)+"）。");render();});
+}
+function proxySubmit(){
+  var gid=val("pxG"), g=G(gid), same=document.getElementById("pxSame").checked;
+  var d={groupId:gid,groupName:g&&g.name,cat:g&&g.cat,sub:g&&g.sub,via:"paper",status:"new",createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+    repName:val("pxRep"),repTel:normTel(val("pxTel")),staffSameAsRep:same,staffName:same?val("pxRep"):val("pxStaff"),staffTel:same?normTel(val("pxTel")):normTel(val("pxStaffTel")),
+    staffMail:normMail(val("pxMail")),activity:val("pxAct"),posters:val("pxPosters"),share:val("pxShare")==="1",note:val("pxNote"),agreed:true,enteredBy:me.email};
+  if(!g){toast("団体を選んでください");return;}
+  if(!d.repName||!d.repTel||!d.staffName){toast("代表者・担当者のお名前と電話番号を入力してください");return;}
+  if(!validMail(d.staffMail)){toast("メールアドレスを確かめてください");return;}
+  S.busy=true;render();
+  var b=db.batch();
+  b.set(db.collection("applications").doc(gid),d);
+  b.update(db.collection("groups").doc(gid),{status:"pending",appliedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  b.commit().then(function(){S.busy=false;S.proxy=false;setMsg("ok","「"+esc(g.name)+"」の紙の申請を登録しました。");render();})
+   .catch(function(e){S.busy=false;setMsg("err","登録できませんでした（"+esc(e.code||e)+"）。");render();});
+}
+function resend(mail){
+  if(!confirm(mail+" に「パスワード設定のご案内」をもう一度送ります。よろしいですか？")) return;
+  sendSetupMail(mail).then(function(){toast("案内メールを送りました");}).catch(function(e){toast("送れませんでした（"+(e.code||e)+"）");});
+}
+function invitePoster(gid){
+  var name=val("ivName"), mail=normMail(val("ivMail")), g=G(gid)||{};
+  if(!name){toast("お名前を入力してください");return;}
+  if(!validMail(mail)){toast("メールアドレスを確かめてください");return;}
+  if(GMEMBERS.some(function(x){return x.groupId===gid&&x.email===mail;})){toast("この方はすでにメンバーです");return;}
+  if(!confirm(name+"さん（"+mail+"）を投稿者として招待します。よろしいですか？")) return;
+  S.busy=true;render();
+  var step="account";
+  ensureAccount(mail).then(function(){
+    step="db";
+    return db.collection("members").doc(gid+"__"+mail).set({groupId:gid,groupName:g.name||"",email:mail,name:name,role:"poster",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:me.email});
+  }).then(function(){step="mail";return sendSetupMail(mail);})
+  .then(function(){S.busy=false;S.fresh=true;setMsg("ok",esc(name)+"さんを招待しました。"+esc(mail)+" に案内メールを送りました。");render();})
+  .catch(function(e){S.busy=false;console.warn(step,e);setMsg("err",(step==="mail"?"招待はできましたが、案内メールを送れませんでした。「案内メールを再送」を押してください。":"招待できませんでした。")+"（"+esc(e.code||e)+"）");render();});
+}
+function removePoster(id,name){
+  if(!confirm(name+"さんを投稿者から外します。よろしいですか？")) return;
+  db.collection("members").doc(id).delete().then(function(){toast("外しました");}).catch(function(e){toast("外せませんでした（"+(e.code||e)+"）");});
+}
+
+/* ── データの読み込み ── */
+function stopAll(){unsub.forEach(function(f){try{f();}catch(e){}});unsub=[];}
+function listen(q,cb){unsub.push(q.onSnapshot(cb,function(e){console.warn(e);toast("読み込みに失敗しました（"+(e.code||e)+"）");}));}
+function docs(snap){return snap.docs.map(function(d){var x=d.data();x.id=d.id;return x;}).filter(function(x){return !/['"<>&\\]/.test(x.id);});} // 記号入りのIDは画面に埋め込むと危ないので扱わない
+function startData(){
+  listen(db.collection("groups"),function(s){GROUPS=docs(s).sort(function(a,b){return (a.order||0)-(b.order||0);});render();});
+  if(me.isSys){
+    listen(db.collection("applications"),function(s){APPS=docs(s);render();});
+    listen(db.collection("members"),function(s){MEMBERS=docs(s);render();});
+  }
+  me.members.forEach(function(m){
+    listen(db.collection("posts").where("groupId","==",m.groupId),function(s){
+      POSTS=POSTS.filter(function(x){return x.groupId!==m.groupId;}).concat(docs(s));render();});
+    if(m.role==="groupAdmin") listen(db.collection("events").where("groupId","==",m.groupId),function(s){
+      EVENTS=EVENTS.filter(function(x){return x.groupId!==m.groupId;}).concat(docs(s));render();});
+  });
+  me.members.filter(function(m){return m.role==="groupAdmin";}).forEach(function(m){
+    listen(db.collection("members").where("groupId","==",m.groupId),function(s){
+      GMEMBERS=GMEMBERS.filter(function(x){return x.groupId!==m.groupId;}).concat(docs(s));render();});
+  });
+}
+function onUser(u){
+  stopAll(); S={tab:"apps",gfilter:"all",gq:"",openGroup:null,proxy:false,msg:null,busy:false,edit:null,ptype:"notice",img:null,evEdit:null,fresh:false};
+  GROUPS=[];APPS=[];MEMBERS=[];GMEMBERS=[];POSTS=[];EVENTS=[];
+  if(!u){me=null;view="login";render();return;}
+  view="loading";render();
+  var email=(u.email||"").toLowerCase();
+  me={uid:u.uid,email:email,verified:!!u.emailVerified,isSys:false,members:[]};
+  // 権限の確認：admins/{uid}（システム管理者）と members（団体の担当者・投稿者）
+  var p1=db.collection("admins").doc(u.uid).get().then(function(d){me.isSys=d.exists;}).catch(function(){me.isSys=false;});
+  var p2=me.verified?db.collection("members").where("email","==",email).get().then(function(s){me.members=docs(s);}).catch(function(e){console.warn(e);}):Promise.resolve();
+  var guard=setTimeout(function(){if(view==="loading"){setMsg("err","権限の確認に時間がかかっています。ページを開き直してください。");view="login";auth.signOut();}},15000);
+  Promise.all([p1,p2]).then(function(){
+    clearTimeout(guard);
+    if(!me.isSys&&!me.members.length){view="none";render();return;}
+    view="home"; if(!me.isSys) S.tab="g:"+me.members[0].groupId;
+    render(); startData();
+  });
+}
+boardFirebase(function(d,info){
+  INFO=info;
+  if(info.env==="dev"){
+    var bar=document.getElementById("envbar");bar.className="envbar";
+    bar.textContent=info.error?"練習用 Firebase の設定がありません（dev/dev-config.js）。本番には接続しません。":"練習用 Firebase に接続中："+info.projectId+"（本番ではありません）";
+  }
+  if(!d){document.getElementById("app").innerHTML='<div class="card"><p>'+(info.env==="dev"?"dev/dev-config.js に練習用 Firebase の設定を入れてください。":"読み込みに失敗しました。")+'</p></div>';return;}
+  db=d; auth=info.app.auth(); auth.languageCode="ja";
+  var known=false;
+  auth.onAuthStateChanged(function(u){known=true;onUser(u);});
+  // ログイン状態の確認に時間がかかるときも、ログイン画面を出す（「読み込んでいます」のまま止まらないように）
+  setTimeout(function(){if(!known&&view==="loading"){view="login";setMsg("info","接続に時間がかかっています。ログインできない場合は、ページを開き直してください。");render();}},6000);
+});
+</script>
+</body>
+</html>

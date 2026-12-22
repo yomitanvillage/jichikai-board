@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>読谷村 地域ボード 利用申請</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="board-firebase.js"></script>
+<style>
+:root{--green-deep:#1a6b3c;--green-mid:#2d8f54;--green-pale:#e8f5ee;--green-faint:#f2faf5;--amber-deep:#a86a00;--amber-pale:#fff8e8;--red:#c62f3e;--red-pale:#fff0f0;--blue-mid:#2a6cb5;--ink:#1a1a1a;--ink-mid:#444;--ink-light:#6b6b6b;--border:#cce4d6;--r:14px}
+*{box-sizing:border-box}
+html{color-scheme:light}
+body{margin:0;background:var(--green-faint);color:var(--ink);font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;font-size:16px;line-height:1.7;-webkit-text-size-adjust:100%}
+.header{background:#fff;border-bottom:3px solid var(--green-deep);padding:12px 16px}
+.header .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px;color:var(--green-deep)}
+.header h1{margin:0;font-size:19px;font-weight:800;line-height:1.3}
+.header small{display:block;font-size:12px;font-weight:500;color:var(--ink-mid)}
+.wrap{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+.envbar{background:#5a3d00;color:#fff;font-size:12.5px;text-align:center;padding:5px 10px}
+.card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:18px 16px;margin-bottom:14px}
+.card h2{margin:0 0 4px;font-size:17px;font-weight:800;color:var(--green-deep);display:flex;align-items:center;gap:8px}
+.card h2 .n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--green-deep);color:#fff;font-size:13px;flex-shrink:0}
+.lead{font-size:14px;color:var(--ink-mid);margin:0 0 4px}
+label.f{display:block;font-weight:700;font-size:14px;margin:14px 0 5px}
+.req,.opt{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:1px}
+.req{background:var(--red);color:#fff}.opt{background:#eee;color:var(--ink-mid)}
+input[type=text],input[type=tel],input[type=email],select,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid #c9d6ce;border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:3px solid #9fd3b3;border-color:var(--green-mid)}
+.err-in{border-color:var(--red)!important;background:var(--red-pale)!important}
+.ferr{color:var(--red);font-size:13px;font-weight:700;margin-top:4px}
+.help{font-size:13px;color:var(--ink-light);margin-top:4px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cats button{font:inherit;border:2px solid #d5e3da;background:#fff;border-radius:12px;padding:12px 8px;cursor:pointer;color:var(--ink);text-align:center}
+.cats button b{display:block;font-size:15px}
+.cats button small{font-size:12px;color:var(--ink-light)}
+.cats button.on{border-color:var(--green-deep);background:var(--green-pale)}
+.cats .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.c-s .dot{background:var(--blue-mid)}.c-c .dot{background:var(--amber-deep)}
+.chk,.rad label{display:flex;gap:8px;align-items:flex-start;font-size:15px;margin:8px 0;cursor:pointer}
+.chk input,.rad input{width:20px;height:20px;margin:3px 0 0;flex-shrink:0;accent-color:var(--green-deep)}
+.hint{background:var(--amber-pale);border:1px solid #f0dcae;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:10px}
+.hint b{color:#7a4d00}
+.hint ul{margin:4px 0 0;padding-left:1.2em}
+.rules{margin:6px 0 0;padding-left:1.3em;font-size:14.5px}
+.rules li{margin:3px 0}
+.privacy{font-size:13px;color:var(--ink-mid);background:#f7f7f7;border-radius:10px;padding:10px 12px;margin-top:10px}
+.btn{font:inherit;font-weight:800;font-size:16px;border:0;border-radius:12px;padding:13px 18px;cursor:pointer;width:100%;background:var(--green-deep);color:#fff}
+.btn:disabled{background:#b9c7be;cursor:not-allowed}
+.btn.line{background:#fff;color:var(--green-deep);border:2px solid var(--green-deep)}
+.btns{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.contact{font-size:14px;line-height:1.8;background:var(--green-faint);border-radius:10px;padding:10px 12px;margin-top:12px}
+.contact .tel{font-size:20px;font-weight:800;color:var(--green-deep);letter-spacing:.02em}
+.contact a{color:inherit;text-decoration:none}
+.flow{background:var(--green-faint);border-radius:10px;padding:10px 14px;margin-top:12px;font-size:14.5px}
+.flow ol{margin:4px 0 0;padding-left:1.4em}
+.flow li{margin:4px 0}
+dl.conf{margin:0;display:grid;grid-template-columns:6.8em 1fr;gap:6px 10px;font-size:15px}
+dl.conf dt{color:var(--ink-light);font-size:13.5px;padding-top:2px}
+dl.conf dd{margin:0;word-break:break-all;white-space:pre-wrap}
+.errbox{background:var(--red-pale);border:1.5px solid #f0b4ba;color:#8a1c28;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700;margin-bottom:12px}
+.status{text-align:center;color:var(--ink-light);padding:30px 0}
+.done-ic{width:52px;height:52px;border-radius:50%;background:var(--green-deep);color:#fff;display:flex;align-items:center;justify-content:center;margin:4px auto 8px}
+.center{text-align:center}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.foot{text-align:center;font-size:12px;color:var(--ink-light);margin-top:18px}
+@media(min-width:560px){.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}}
+</style>
+</head>
+<body>
+<div id="envbar"></div>
+<header class="header"><div class="in">
+  <svg width="28" height="28" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2.5 2 9.2l1.2 1.4L4 10v7.5h4.5V13h3v4.5H16V10l.8.6L18 9.2z"/></svg>
+  <h1>読谷村 地域ボード 利用申請<small>社会教育団体・文化サークルの方へ</small></h1>
+</div></header>
+<main class="wrap" id="app"><p class="status">読み込んでいます…</p></main>
+
+<script>
+/* ───── 読谷村 地域ボード 利用申請ページ（apply.html） ─────
+   流れ：入力 → 確認 → 送信（applications/{団体ID} を作成し、groups/{団体ID} を 準備中→申請中 にする）→ 完了
+   送信した内容は、システム管理者だけが読めます（Firestore ルールで制限）。 */
+var CONTACT_NAME="読谷村文化センター", CONTACT_TEL="098-982-9292";
+var MAIL_FROM="noreply@yomitan-jichikai-board.firebaseapp.com"; // 案内メールの差出人（本番の Firebase の設定を変えたら、ここも直す）
+var CATS={s:"社会教育団体",c:"文化・サークル"};
+var SUB_ORDER={s:["青年会","婦人会","子ども会","PTA","その他"],c:["文化継承","サークル"]};
+var db=null, GROUPS=[], step="input", cat=null, sending=false, sendErr="", errs={}, doneGroup=null;
+var F={groupId:"",activity:"",repName:"",repTel:"",staffSameAsRep:false,staffName:"",staffTel:"",staffMail:"",staffMail2:"",posters:"",share:"1",note:"",agreed:false,website:""};
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function G(id){for(var i=0;i<GROUPS.length;i++) if(GROUPS[i].id===id) return GROUPS[i];return null;}
+function contactHTML(title){
+  return '<div class="contact"><b>'+(title||"お問い合わせ")+'</b><br>'+CONTACT_NAME+'<br><a class="tel" href="tel:'+CONTACT_TEL.replace(/-/g,"")+'">'+CONTACT_TEL+'</a></div>';
+}
+var ICN_CHECK='<svg width="30" height="30" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7.6 13.6 4.2 10.2 3 11.4l4.6 4.6L17 6.6l-1.2-1.2z"/></svg>';
+
+/* ── 入力のチェック ── */
+function normTel(s){return s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/[ー－‐−]/g,"-").replace(/\s/g,"");}
+function validTel(s){var d=s.replace(/-/g,"");return /^[0-9-]+$/.test(s)&&d.length>=10&&d.length<=11;}
+function validMail(s){return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)&&s.length<=120;}
+function collect(){
+  document.querySelectorAll("[data-f]").forEach(function(el){
+    var k=el.getAttribute("data-f");
+    if(el.type==="checkbox") F[k]=el.checked;
+    else if(el.type==="radio"){ if(el.checked) F[k]=el.value; }
+    else F[k]=el.value;
+  });
+  ["activity","repName","staffName","staffMail","staffMail2","note"].forEach(function(k){F[k]=F[k].trim();});
+  F.repTel=normTel(F.repTel); F.staffTel=normTel(F.staffTel);
+  F.staffMail=F.staffMail.replace(/＠/g,"@"); F.staffMail2=F.staffMail2.replace(/＠/g,"@");
+  if(F.staffSameAsRep){F.staffName=F.repName;F.staffTel=F.repTel;}
+}
+function validate(){
+  var e={}, g=G(F.groupId);
+  if(!g) e.groupId="申請する団体を選んでください";
+  else if(g.status!=="preparing") e.groupId="この団体は、すでに申請中か利用中です";
+  if(!F.repName) e.repName="代表者のお名前を入力してください";
+  else if(F.repName.length>40) e.repName="40文字以内で入力してください";
+  if(!F.repTel) e.repTel="代表者の電話番号を入力してください";
+  else if(!validTel(F.repTel)) e.repTel="電話番号は数字（10〜11けた）で入力してください";
+  if(!F.staffSameAsRep){
+    if(!F.staffName) e.staffName="担当者のお名前を入力してください";
+    else if(F.staffName.length>40) e.staffName="40文字以内で入力してください";
+    if(F.staffTel&&!validTel(F.staffTel)) e.staffTel="電話番号は数字（10〜11けた）で入力してください";
+  }
+  if(!F.staffMail) e.staffMail="メールアドレスを入力してください";
+  else if(!validMail(F.staffMail)) e.staffMail="メールアドレスの形が正しくありません（例：yomitan@example.com）";
+  if(F.staffMail&&F.staffMail2!==F.staffMail) e.staffMail2="上と同じメールアドレスを、もう一度入力してください";
+  if(F.activity.length>300) e.activity="300文字以内で入力してください";
+  if(F.note.length>500) e.note="500文字以内で入力してください";
+  if(!F.agreed) e.agreed="確認事項を読んで、チェックを入れてください";
+  return e;
+}
+
+/* ── 画面 ── */
+function fieldErr(k){return errs[k]?'<div class="ferr" id="err-'+k+'">'+esc(errs[k])+'</div>':"";}
+function inCls(k){return errs[k]?' class="err-in" aria-invalid="true"':"";}
+function viewInput(){
+  var cnt=function(k){return GROUPS.filter(function(g){return g.cat===k&&g.status==="preparing";}).length;};
+  var h='<div class="card"><p class="lead" style="margin:0">団体の掲示板で、お知らせや行事の予定を発信するための申請です。入力は5分ほどで終わります。<br>申請のあと、'+CONTACT_NAME+'から代表者の方へ確認のお電話をします。</p></div>';
+  if(Object.keys(errs).length) h+='<div class="errbox" role="alert">入力内容を確かめてください（赤い文字の項目）。</div>';
+
+  // 1 団体
+  h+='<section class="card"><h2><span class="n">1</span>申請する団体</h2>'
+    +'<label class="f">団体の種別<span class="req">必須</span></label><div class="cats">'
+    +Object.keys(CATS).map(function(k){return '<button type="button" class="c-'+k+(cat===k?' on':'')+'" onclick="pickCat(\''+k+'\')" aria-pressed="'+(cat===k)+'"><b><span class="dot"></span>'+CATS[k]+'</b><small>申請できる団体 '+cnt(k)+'</small></button>';}).join("")+'</div>';
+  if(cat){
+    var opts='<option value="">団体を選んでください</option>';
+    SUB_ORDER[cat].forEach(function(sb){
+      var list=GROUPS.filter(function(g){return g.cat===cat&&g.sub===sb;});
+      if(!list.length) return;
+      opts+='<optgroup label="'+esc(sb)+'">'+list.map(function(g){
+        var dis=g.status!=="preparing", note=g.status==="pending"?"（申請中）":g.status==="active"?"（利用中）":"";
+        return '<option value="'+esc(g.id)+'"'+(g.id===F.groupId?" selected":"")+(dis?" disabled":"")+'>'+(g.no?g.no+". ":"")+esc(g.name)+note+'</option>';}).join("")+'</optgroup>';
+    });
+    h+='<label class="f" for="groupId">団体名<span class="req">必須</span></label><select id="groupId" data-f="groupId"'+inCls("groupId")+' onchange="F.groupId=this.value">'+opts+'</select>'+fieldErr("groupId")
+      +'<div class="help">「申請中」「利用中」の団体は選べません。一覧にない団体は、'+CONTACT_NAME+'へご相談ください。自治会は申請の必要はありません。</div>';
+  } else if(errs.groupId){ h+=fieldErr("groupId"); }
+  h+='<label class="f" for="activity">主な活動<span class="opt">任意</span></label><textarea id="activity" data-f="activity"'+inCls("activity")+' placeholder="例：毎週木曜 19時〜 文化センターで練習">'+esc(F.activity)+'</textarea>'+fieldErr("activity")+'</section>';
+
+  // 2 代表者
+  h+='<section class="card"><h2><span class="n">2</span>代表者</h2><p class="lead">本人確認のため、'+CONTACT_NAME+'からこの電話番号へご連絡します。</p><div class="two">'
+    +'<div><label class="f" for="repName">お名前<span class="req">必須</span></label><input type="text" id="repName" data-f="repName" autocomplete="name"'+inCls("repName")+' value="'+esc(F.repName)+'" placeholder="例：読谷 花子">'+fieldErr("repName")+'</div>'
+    +'<div><label class="f" for="repTel">電話番号<span class="req">必須</span></label><input type="tel" id="repTel" data-f="repTel" autocomplete="tel" inputmode="tel"'+inCls("repTel")+' value="'+esc(F.repTel)+'" placeholder="例：090-1234-5678">'+fieldErr("repTel")+'</div></div></section>';
+
+  // 3 担当者
+  h+='<section class="card"><h2><span class="n">3</span>掲示板の担当者（団体管理者）</h2><p class="lead">掲示板にお知らせを載せたり、投稿する会員を招待したりする方です。利用が始まるときの案内は、この方のメールアドレスに届きます。</p>'
+    +'<label class="chk"><input type="checkbox" data-f="staffSameAsRep"'+(F.staffSameAsRep?" checked":"")+' onchange="collect();render()">代表者と同じ方が担当する</label>';
+  if(!F.staffSameAsRep){
+    h+='<div class="two"><div><label class="f" for="staffName">お名前<span class="req">必須</span></label><input type="text" id="staffName" data-f="staffName"'+inCls("staffName")+' value="'+esc(F.staffName)+'">'+fieldErr("staffName")+'</div>'
+      +'<div><label class="f" for="staffTel">電話番号<span class="opt">任意</span></label><input type="tel" id="staffTel" data-f="staffTel" inputmode="tel"'+inCls("staffTel")+' value="'+esc(F.staffTel)+'">'+fieldErr("staffTel")+'</div></div>';
+  }
+  h+='<label class="f" for="staffMail">メールアドレス<span class="req">必須</span></label><input type="email" id="staffMail" data-f="staffMail" autocomplete="email" inputmode="email"'+inCls("staffMail")+' value="'+esc(F.staffMail)+'" placeholder="例：yomitan@example.com">'+fieldErr("staffMail")
+    +'<label class="f" for="staffMail2">メールアドレス（確認のため、もう一度）<span class="req">必須</span></label><input type="email" id="staffMail2" data-f="staffMail2" autocomplete="off" inputmode="email"'+inCls("staffMail2")+' value="'+esc(F.staffMail2)+'">'+fieldErr("staffMail2")
+    +'<div class="hint"><b>団体のメールアドレスは必要ありません。</b>担当者の方の個人のアドレスで申請できます。<ul>'
+    +'<li>代表者がメールを使っていない場合は、メールを使っている会員の方が担当者になれます。</li>'
+    +'<li>携帯会社のメール（docomo・au・SoftBank など）は、迷惑メールの設定で案内が届かないことがあります。できれば Gmail などのアドレスをお使いください。</li>'
+    +'<li>会員のどなたもメールを使っていない場合は、'+CONTACT_NAME+'へご相談ください。</li></ul></div></section>';
+
+  // 4 使い方
+  h+='<section class="card"><h2><span class="n">4</span>使い方の予定</h2>'
+    +'<label class="f" for="posters">投稿者の予定人数（担当者のほかに）<span class="opt">任意</span></label><select id="posters" data-f="posters">'
+    +[["","まだ決めていない"],["1","1人"],["2","2人"],["3","3人"],["4+","4人以上"]].map(function(o){return '<option value="'+o[0]+'"'+(F.posters===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select>'
+    +'<div class="help">投稿者は、利用が始まってから担当者が招待します（ここで名前を書く必要はありません）。</div>'
+    +'<label class="f">予定の公開</label><div class="rad">'
+    +'<label><input type="radio" name="share" data-f="share" value="1"'+(F.share==="1"?" checked":"")+'>村全体のカレンダーにも載せる</label>'
+    +'<label><input type="radio" name="share" data-f="share" value="0"'+(F.share==="0"?" checked":"")+'>この団体の掲示板の中だけにする</label></div>'
+    +'<div class="help">あとから変えられます。</div>'
+    +'<label class="f" for="note">連絡事項<span class="opt">任意</span></label><textarea id="note" data-f="note"'+inCls("note")+' placeholder="例：平日の昼は電話に出られません">'+esc(F.note)+'</textarea>'+fieldErr("note")+'</section>';
+
+  // 5 確認事項
+  h+='<section class="card"><h2><span class="n">5</span>確認事項</h2><p class="lead">次のことを守って利用します。</p><ul class="rules">'
+    +'<li>個人の名前・住所・電話番号や、写っている人の了解をとっていない写真を載せない</li>'
+    +'<li>営利・政治・宗教の勧誘や、他の人を傷つける内容を載せない</li>'
+    +'<li>パスワードは担当者本人が管理し、他の人に教えない。担当者が替わるときは村へ連絡する</li></ul>'
+    +'<div class="privacy">ご記入いただいた個人情報は、地域ボードの利用申請の確認と、利用に必要なご連絡のためだけに使います。</div>'
+    +'<label class="chk" style="margin-top:12px"><input type="checkbox" data-f="agreed"'+(F.agreed?" checked":"")+(errs.agreed?' aria-invalid="true"':"")+'>確認事項を守って利用します</label>'+fieldErr("agreed")
+    +'<div class="hp" aria-hidden="true"><label>この欄は空のままにしてください<input type="text" data-f="website" tabindex="-1" autocomplete="off"></label></div>'
+    +'<div class="btns"><button type="button" class="btn" onclick="toConfirm()">入力内容を確認する</button></div></section>';
+  h+=contactHTML()+'<p class="foot">紙の申請書でも受け付けています（'+CONTACT_NAME+'の窓口・郵送）。</p>';
+  return h;
+}
+function viewConfirm(){
+  var g=G(F.groupId), posters={"":"まだ決めていない","1":"1人","2":"2人","3":"3人","4+":"4人以上"}[F.posters];
+  var row=function(k,v){return '<dt>'+k+'</dt><dd>'+(v?esc(v):'<span style="color:#999">（なし）</span>')+'</dd>';};
+  var h='<div class="card"><h2>入力内容の確認</h2><p class="lead">この内容で申請します。メールアドレスに間違いがないか、特にお確かめください。</p></div>';
+  if(sendErr) h+='<div class="errbox" role="alert">'+sendErr+'</div>';
+  h+='<div class="card"><dl class="conf">'
+    +row("団体",g?CATS[g.cat]+" ＞ "+g.sub+"\n"+g.name:"")+row("主な活動",F.activity)
+    +row("代表者",F.repName)+row("代表者の電話",F.repTel)
+    +row("担当者",F.staffSameAsRep?F.staffName+"（代表者と同じ）":F.staffName)+(F.staffSameAsRep?"":row("担当者の電話",F.staffTel))
+    +'<dt>メール</dt><dd style="font-size:17px;font-weight:800">'+esc(F.staffMail)+'</dd>'
+    +row("投稿者の予定",posters)+row("予定の公開",F.share==="1"?"村全体のカレンダーにも載せる":"この団体の掲示板の中だけ")+row("連絡事項",F.note)
+    +'</dl></div><div class="btns"><button type="button" class="btn" id="send" onclick="send()"'+(sending?" disabled":"")+'>'+(sending?"送信しています…":"この内容で申請する")+'</button>'
+    +'<button type="button" class="btn line" onclick="backToInput()"'+(sending?" disabled":"")+'>入力画面にもどって直す</button></div>';
+  return h;
+}
+function viewDone(){
+  var g=doneGroup;
+  return '<div class="card center"><div class="done-ic">'+ICN_CHECK+'</div><h2 style="justify-content:center">申請を受け付けました</h2><p class="lead">'+esc(g.name)+'</p></div>'
+    +'<div class="card"><div class="flow" style="margin-top:0"><b>このあとの流れ</b><ol>'
+    +'<li>'+CONTACT_NAME+'から、代表者の方へ確認のお電話をします</li>'
+    +'<li>確認がとれると、担当者のメールアドレスに「パスワード設定のご案内」が届きます。<b>管理画面の入口（URL）も、このメールでお知らせします</b></li>'
+    +'<li>担当者がパスワードを決めると、掲示板が使えるようになります</li></ol></div>'
+    +'<p class="help" style="margin-top:12px"><b>案内メールが見当たらないときは、「迷惑メール」のフォルダもご確認ください。</b><br>差出人：<span style="word-break:break-all">'+MAIL_FROM+'</span></p>'
+    +'<p class="help" style="margin-top:12px">このページでは、申請の状況は確認できません。しばらくたっても連絡がない場合は、下記へお問い合わせください。</p>'
+    +contactHTML()+'</div>';
+}
+function render(){
+  var a=document.getElementById("app");
+  a.innerHTML=step==="confirm"?viewConfirm():step==="done"?viewDone():viewInput();
+}
+
+/* ── 操作 ── */
+function pickCat(k){collect();if(cat!==k){cat=k;var g=G(F.groupId);if(!g||g.cat!==k) F.groupId="";}render();}
+function toConfirm(){
+  collect(); errs=validate(); sendErr="";
+  if(Object.keys(errs).length){render();var first=document.querySelector(".ferr");if(first) first.scrollIntoView({behavior:"smooth",block:"center"});return;}
+  step="confirm";render();window.scrollTo(0,0);
+}
+function backToInput(){step="input";render();window.scrollTo(0,0);}
+function send(){
+  if(sending) return;
+  if(F.website){step="done";doneGroup=G(F.groupId);render();return;} // 自動送信（ボット）対策：だまって終える
+  var g=G(F.groupId); if(!g||!db) return;
+  sending=true; sendErr=""; render();
+  var now=firebase.firestore.FieldValue.serverTimestamp();
+  var data={groupId:g.id,groupName:g.name,cat:g.cat,sub:g.sub,via:"web",status:"new",createdAt:now,
+    repName:F.repName,repTel:F.repTel,staffSameAsRep:!!F.staffSameAsRep,staffName:F.staffName,staffTel:F.staffTel||"",staffMail:F.staffMail,
+    activity:F.activity,posters:F.posters,share:F.share==="1",note:F.note,agreed:true};
+  var batch=db.batch();
+  batch.set(db.collection("applications").doc(g.id),data);
+  batch.update(db.collection("groups").doc(g.id),{status:"pending",appliedAt:now});
+  batch.commit().then(function(){
+    sending=false; g.status="pending"; doneGroup=g; step="done"; render(); window.scrollTo(0,0);
+  }).catch(function(e){
+    sending=false;
+    console.warn("apply failed",e);
+    // 送信の直前に、ほかの人が同じ団体を申請した場合など
+    sendErr=(e&&e.code==="permission-denied")
+      ?"送信できませんでした。この団体は、すでに申請が届いている可能性があります。お手数ですが "+CONTACT_NAME+"（"+CONTACT_TEL+"）へお問い合わせください。"
+      :"送信できませんでした。通信の状態をお確かめのうえ、もう一度「この内容で申請する」を押してください。";
+    render();
+  });
+}
+
+/* ── 起動 ── */
+function loadGroups(){
+  db.collection("groups").where("cat","in",["s","c"]).get().then(function(snap){
+    GROUPS=snap.docs.map(function(d){var x=d.data();x.id=d.id;return x;}).sort(function(a,b){return (a.order||0)-(b.order||0);});
+    if(!GROUPS.length){document.getElementById("app").innerHTML='<div class="card"><p>申請できる団体の一覧を読み込めませんでした。</p>'+contactHTML()+'</div>';return;}
+    render();
+  }).catch(function(e){
+    console.warn(e);
+    document.getElementById("app").innerHTML='<div class="card"><p>読み込みに失敗しました。時間をおいて、もう一度開いてください。</p>'+contactHTML()+'</div>';
+  });
+}
+boardFirebase(function(d,info){
+  if(info.env==="dev"){
+    var bar=document.getElementById("envbar");bar.className="envbar";
+    bar.textContent=info.error?"練習用 Firebase の設定がありません（dev/dev-config.js）。本番には接続しません。":"練習用 Firebase に接続中："+info.projectId+"（本番ではありません）";
+  }
+  if(!d){document.getElementById("app").innerHTML='<div class="card"><p>'+(info.env==="dev"?"dev/dev-config.js に練習用 Firebase の設定を入れてください。":"読み込みに失敗しました。")+'</p>'+contactHTML()+'</div>';return;}
+  db=d; loadGroups();
+});
+</script>
+</body>
+</html>
