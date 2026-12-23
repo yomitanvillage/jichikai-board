@@ -139,6 +139,7 @@ body { font-family: "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sa
 .admin-msg-body { flex: 1; min-width: 0; }
 .admin-msg-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .admin-msg-num { font-size: 10px; color: var(--ink-faint); font-family: 'DM Mono', monospace; }
+.admin-msg-likes { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #b23a5b; }
 .admin-msg-time { font-size: 11px; color: var(--ink-faint); font-family: 'DM Mono', monospace; }
 .admin-msg-age { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px; }
 /* 投稿時期バッジ色（閲覧側と統一）*/
@@ -1247,6 +1248,7 @@ function renderAdminMsgs(msgs){
       +'<span class="admin-msg-num">#'+(i+1)+'</span>'
       +'<span class="admin-msg-time">'+dateStr+'</span>'
       +'<span class="admin-msg-age '+ageCls+'">'+ageLabel+'</span>'
+      +'<span class="admin-msg-likes" title="住民からのいいねの数"><svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3.172 5.172a4 4 0 0 1 5.656 0L10 6.343l1.172-1.171a4 4 0 1 1 5.656 5.656L10 17.657l-6.828-6.829a4 4 0 0 1 0-5.656z" clip-rule="evenodd"/></svg>いいね '+(+m.likes>0?+m.likes:0)+'</span>'
       +'</div>'
       +'<div class="admin-msg-text" id="text-'+m.id+'">'+esc(m.text)+'</div>'
       +thumbHtml

@@ -81,6 +81,7 @@ table.list tr.click{cursor:pointer}table.list tr.click:hover{background:#f7f9fc}
 .busy{opacity:.55;pointer-events:none}
 .b-ret{background:var(--red-pale);color:var(--red);border:1px solid #f0b4ba}
 .pt-notice{background:#eef2ff;color:#3b5bdb}.pt-event{background:#ebfbee;color:#2f9e44}.pt-urgent{background:#fff5f5;color:#c92a2a}
+.likes{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:700;color:#b23a5b}
 .post{border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:10px}
 .post.editing{border-color:var(--navy);background:var(--navy-pale)}
 .post .hd{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -482,7 +483,8 @@ function pendingCard(gid){
 }
 function postBody(p){
   var ev=p.eventId?EV(p.eventId):null;
-  return '<div class="hd">'+ptBadge(p.category)+pstBadge(p.status)+'<span class="note">'+esc(p.authorName||p.authorEmail)+'</span><span class="date">'+fmt(p.status==="published"?p.timestamp:p.updatedAt)+'</span></div>'
+  return '<div class="hd">'+ptBadge(p.category)+pstBadge(p.status)+'<span class="note">'+esc(p.authorName||p.authorEmail)+'</span><span class="date">'+fmt(p.status==="published"?p.timestamp:p.updatedAt)+'</span>'
+    +(p.status==="published"?'<span class="likes" title="住民からのいいねの数"><svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3.172 5.172a4 4 0 0 1 5.656 0L10 6.343l1.172-1.171a4 4 0 1 1 5.656 5.656L10 17.657l-6.828-6.829a4 4 0 0 1 0-5.656z" clip-rule="evenodd"/></svg>いいね '+(+p.likes>0?+p.likes:0)+'</span>':"")+'</div>'
     +'<div class="txt">'+esc(p.text)+'</div>'
     +(p.imageUrl?'<img class="thumb" src="'+esc(p.imageUrl)+'" alt="添付写真">':"")
     +(p.event?'<div class="evlink">公開すると予定を追加：<b>'+fmtDay(p.event.date)+' '+esc(p.event.time||"")+'</b>　'+esc(p.event.title)+(p.event.place?'（'+esc(p.event.place)+'）':"")+'</div>':"")
