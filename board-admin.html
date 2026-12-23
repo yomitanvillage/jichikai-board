@@ -11,6 +11,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="board-firebase.js"></script>
+<script src="event-cal.js"></script>
 <style>
 :root{--navy:#1f3a5f;--navy-pale:#e9eef5;--green-deep:#1a6b3c;--green-pale:#e8f5ee;--green-faint:#f2faf5;--amber-deep:#a86a00;--amber-pale:#fff8e8;--red:#c62f3e;--red-pale:#fff0f0;--blue-mid:#2a6cb5;--ink:#1a1a1a;--ink-mid:#444;--ink-light:#6b6b6b;--border:#d5dde6;--r:14px}
 *{box-sizing:border-box}
@@ -539,22 +540,37 @@ function postsCard(gid,isAdmin){
 }
 
 /* ── 担当者：予定（カレンダー） ── */
+/* 予定の表示（リスト／週／月）は event-cal.js。団体ごとに表示の状態を持つ */
+var EVCALS={};
+function evCal(gid){
+  var k=gid.replace(/[^A-Za-z0-9_]/g,"_");
+  if(!EVCALS[k]) EVCALS[k]=EvCal("EVCALS."+k,{
+    el:"evlist-"+k,
+    events:function(){return EVENTS.filter(function(x){return x.groupId===gid;});},
+    row:function(x){return eventRow(x);},
+    list:function(all){
+      var t=today(), up=all.filter(function(x){return x.date>=t;}), past=all.filter(function(x){return x.date<t;}).reverse();
+      return (up.length?up.map(eventRow).join(""):'<p class="empty">これからの予定はありません。</p>')
+        +(past.length?'<details class="past"><summary>終わった予定（'+past.length+'件）</summary>'+past.map(eventRow).join("")+'</details>':"");
+    },
+    addOn:function(d){S.evEdit=null;S.evDup=null;S.evDate=d;S.fresh=true;render();var c=document.getElementById("eTitle");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.focus({preventScroll:true});}}
+  });
+  return EVCALS[k];
+}
 function eventsCard(gid){
-  var all=EVENTS.filter(function(x){return x.groupId===gid;}).sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time);});
-  var t=today(), up=all.filter(function(x){return x.date>=t;}), past=all.filter(function(x){return x.date<t;}).reverse();
   var h='<div class="card" id="evcard"><h2>予定（カレンダー）</h2><p class="note">ここに登録した予定は、団体の掲示板のカレンダーに載ります。「村全体のカレンダーにも載せる」にした予定は、村全体のカレンダーにも載ります。</p>';
-  if(!up.length) h+='<p class="empty">これからの予定はありません。</p>';
-  up.forEach(function(x){h+=eventRow(x);});
-  if(past.length) h+='<details class="past"><summary>終わった予定（'+past.length+'件）</summary>'+past.map(eventRow).join("")+'</details>';
-  var e=S.evEdit?EV(S.evEdit):null;
-  h+='<div class="app" style="background:#fafbfc"><b>'+(e?"予定を直す":"予定を追加する")+'</b>'
-    +'<label class="f" for="eTitle">予定の名前</label><input type="text" id="eTitle" maxlength="60" placeholder="例：定期練習" value="'+esc(e?e.title:"")+'">'
-    +'<div class="two"><div><label class="f" for="eDate">日付</label><input type="date" id="eDate" value="'+esc(e?e.date:"")+'"></div>'
-    +'<div><label class="f" for="eTime">時刻（任意）</label><input type="time" id="eTime" value="'+esc(e?e.time:"")+'"></div></div>'
-    +'<label class="f" for="ePlace">場所（任意）</label><input type="text" id="ePlace" maxlength="60" value="'+esc(e?e.place:"")+'">'
-    +'<label class="chk" style="font-weight:500"><input type="checkbox" id="eShare"'+((e?e.share:(G(gid)||{}).calShare!==false)?" checked":"")+'>村全体のカレンダーにも載せる</label>'
+  var cal=evCal(gid); h+='<div id="'+'evlist-'+gid.replace(/[^A-Za-z0-9_]/g,"_")+'">'+cal.html()+'</div>';
+  var e=S.evEdit?EV(S.evEdit):null, dup=!e&&S.evDup?EV(S.evDup):null, src=e||dup;
+  if(src&&src.groupId!==gid){e=null;dup=null;src=null;}
+  var dateV=e?e.date:dup?"":(S.evDate||"");
+  h+='<div class="app" style="background:#fafbfc"><b>'+(e?"予定を直す":dup?"予定を複製する（日付を選んでください）":"予定を追加する")+'</b>'
+    +'<label class="f" for="eTitle">予定の名前</label><input type="text" id="eTitle" maxlength="60" placeholder="例：定期練習" value="'+esc(src?src.title:"")+'">'
+    +'<div class="two"><div><label class="f" for="eDate">日付</label><input type="date" id="eDate" value="'+esc(dateV)+'"></div>'
+    +'<div><label class="f" for="eTime">時刻（任意）</label><input type="time" id="eTime" value="'+esc(src?src.time:"")+'"></div></div>'
+    +'<label class="f" for="ePlace">場所（任意）</label><input type="text" id="ePlace" maxlength="60" value="'+esc(src?src.place:"")+'">'
+    +'<label class="chk" style="font-weight:500"><input type="checkbox" id="eShare"'+((src?src.share:(G(gid)||{}).calShare!==false)?" checked":"")+'>村全体のカレンダーにも載せる</label>'
     +'<div class="btns"><button class="btn sm" onclick="saveEvent(\''+gid+'\')">'+(e?"保存する":"追加する")+'</button>'
-    +(e?'<button class="linkbtn" onclick="S.evEdit=null;S.fresh=true;render()">直すのをやめる</button>':"")+'</div>'
+    +(src?'<button class="linkbtn" onclick="S.evEdit=null;S.evDup=null;S.evDate=null;S.fresh=true;render()">'+(e?"直すのをやめる":"複製をやめる")+'</button>':"")+'</div>'
     +(e&&e.postId?'<p class="note">この予定はお知らせ記事とつながっています。直すと、住民の画面の記事にも新しい日時が表示されます。</p>':"")+'</div>';
   return h+'</div>';
 }
@@ -562,16 +578,17 @@ function eventRow(x){
   return '<div class="evrow"><div class="d">'+fmtDay(x.date)+(x.time?'<br><span>'+esc(x.time)+'</span>':"")+'</div>'
     +'<div class="b"><b>'+esc(x.title)+'</b>'+(x.place?'<span class="note">　'+esc(x.place)+'</span>':"")
     +'<div><span class="badge '+(x.share?"b-act":"b-pre")+'">'+(x.share?"村全体にも掲載":"団体の中だけ")+'</span>'+(x.postId?' <span class="badge b-web">記事あり</span>':"")+'</div></div>'
-    +'<div class="act"><button class="btn line sm" onclick="editEvent(\''+x.id+'\')">直す</button><button class="btn ng sm" onclick="deleteEvent(\''+x.id+'\')">削除</button></div></div>';
+    +'<div class="act"><button class="btn line sm" onclick="editEvent(\''+x.id+'\')">直す</button><button class="btn line sm" onclick="dupEvent(\''+x.id+'\')">複製</button><button class="btn ng sm" onclick="deleteEvent(\''+x.id+'\')">削除</button></div></div>';
 }
-function editEvent(id){S.evEdit=id;S.fresh=true;render();var c=document.getElementById("eTitle");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});}}
+function dupEvent(id){S.evEdit=null;S.evDup=id;S.evDate=null;S.fresh=true;render();var c=document.getElementById("eDate");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.focus({preventScroll:true});}}
+function editEvent(id){S.evEdit=id;S.evDup=null;S.evDate=null;S.fresh=true;render();var c=document.getElementById("eTitle");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});}}
 function saveEvent(gid){
   var x={title:val("eTitle"),date:val("eDate"),time:val("eTime"),place:val("ePlace"),share:document.getElementById("eShare").checked};
   if(!x.title||!x.date){toast("予定の名前と日付を入力してください");return;}
   var p=S.evEdit?db.collection("events").doc(S.evEdit).update(Object.assign(x,{updatedAt:firebase.firestore.FieldValue.serverTimestamp()}))
                :db.collection("events").add(eventDoc(gid,x,null));
   var editing=!!S.evEdit;
-  p.then(function(){S.evEdit=null;S.fresh=true;toast(editing?"予定を直しました":"予定を追加しました");render();})
+  p.then(function(){S.evEdit=null;S.evDup=null;S.evDate=null;S.fresh=true;evCal(gid).state.anchor=x.date;if(evCal(gid).state.view==="month") evCal(gid).state.day=x.date;toast(editing?"予定を直しました":"予定を追加しました");render();})
    .catch(function(e){toast("保存できませんでした（"+(e.code||e)+"）");});
 }
 function deleteEvent(id){
@@ -598,7 +615,7 @@ function membersCard(gid){
 }
 
 /* ── 操作 ── */
-function setTab(t){S.tab=t;S.msg=null;S.edit=null;S.ptype="notice";S.img=null;S.evEdit=null;S.fresh=true;render();window.scrollTo(0,0);}
+function setTab(t){S.tab=t;S.msg=null;S.edit=null;S.ptype="notice";S.img=null;S.evEdit=null;S.evDup=null;S.evDate=null;S.fresh=true;render();window.scrollTo(0,0);}
 function toggleGroup(id){S.openGroup=S.openGroup===id?null:id;render();}
 function setMsg(t,h){S.msg={t:t,h:h};}
 function doLogin(){
