@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-<script src="event-cal.js"></script>
+<script src="event-cal.js?v=2"></script>
 <style>
 :root {
   --navy:       #1a3a6b;
@@ -239,8 +239,9 @@ body { font-family: "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sa
 .tab-count-badge.event { background: #e6edf7; color: var(--navy); }
 /* ── 予定（地域ボードのカレンダー） ── */
 .ev-intro { font-size: 13px; color: var(--ink-mid); line-height: 1.7; margin-bottom: 12px; }
-.ev-row2 { display: flex; gap: 10px; }
-.ev-row2 > div { flex: 1; min-width: 0; }
+.ev-row2 { display: flex; flex-direction: column; }
+.ev-row2 > div { min-width: 0; }
+#adminpanel-event input[type=date].form-input, #adminpanel-event input[type=time].form-input { min-height: 46px; font-size: 16px; }
 .ev-share { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin: 4px 0 14px; cursor: pointer; }
 .ev-share input { width: 18px; height: 18px; }
 .ev-cancel { background: none; border: none; color: var(--ink-mid); font-family: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; margin-right: 8px; }
@@ -556,13 +557,14 @@ body { font-family: "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sa
             <input class="form-input" type="date" id="ev-date">
           </div>
           <div class="form-group">
-            <label class="form-label" for="ev-time">時刻（任意）</label>
-            <input class="form-input" type="time" id="ev-time">
+            <label class="form-label" for="ev-timeS">時刻（任意・開始〜終了）</label>
+            <div class="evc-trange"><input class="form-input" type="time" id="ev-timeS" aria-label="開始時刻"><span>〜</span><input class="form-input" type="time" id="ev-timeE" aria-label="終了時刻"></div>
           </div>
         </div>
         <div class="form-group">
           <label class="form-label" for="ev-place">場所（任意）</label>
-          <input class="form-input" type="text" id="ev-place" maxlength="60" placeholder="例：公民館">
+          <input class="form-input" type="text" id="ev-place" maxlength="60" list="ev-place-list" autocomplete="off" placeholder="例：公民館">
+          <datalist id="ev-place-list"></datalist>
         </div>
         <label class="ev-share"><input type="checkbox" id="ev-share" checked>村全体のカレンダーにも載せる</label>
         <div class="post-footer">
@@ -1141,12 +1143,15 @@ function renderAdminEvents(items){
   var t=evToday(), up=items.filter(function(x){ return x.date>=t; });
   var bd=document.getElementById("admintabbadge-event"); if(bd) bd.textContent=up.length+"件";
   ADM_CAL.refresh();
+  var dl=document.getElementById("ev-place-list"); if(dl) dl.outerHTML=EvCal.placeList("ev-place-list",items);
 }
 function evVal(id){ return document.getElementById(id).value.trim(); }
 function setEventForm(x,mode){ // mode: "edit"=直す ／ "dup"=複製（日付は空にして選び直す）
   document.getElementById("ev-title").value=x?x.title:"";
   document.getElementById("ev-date").value=x&&mode!=="dup"?x.date:"";
-  document.getElementById("ev-time").value=x?(x.time||""):"";
+  var tm=EvCal.splitTime(x?x.time:"");
+  document.getElementById("ev-timeS").value=tm[0];
+  document.getElementById("ev-timeE").value=tm[1];
   document.getElementById("ev-place").value=x?(x.place||""):"";
   document.getElementById("ev-share").checked=x?!!x.share:true;
   document.getElementById("ev-save-btn").textContent=mode==="edit"?"保存する":"追加する";
@@ -1171,7 +1176,8 @@ function cancelAdminEventEdit(){
 }
 function saveAdminEvent(){
   if(!firebaseOk){ showToast("接続できないため、保存できません", false); return; }
-  var x={title:evVal("ev-title"),date:evVal("ev-date"),time:evVal("ev-time"),place:evVal("ev-place"),share:document.getElementById("ev-share").checked};
+  var tm=EvCal.readTime("ev-time"); if(tm.error){ showToast(tm.error, false); return; }
+  var x={title:evVal("ev-title"),date:evVal("ev-date"),time:tm.time,place:evVal("ev-place"),share:document.getElementById("ev-share").checked};
   if(!x.title||!/^\d{4}-\d{2}-\d{2}$/.test(x.date)){ showToast("予定の名前と日付を入力してください", false); return; }
   var btn=document.getElementById("ev-save-btn"); btn.disabled=true;
   var now=firebase.firestore.FieldValue.serverTimestamp(), editing=!!editingEventId, p;

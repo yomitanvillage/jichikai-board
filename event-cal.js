@@ -9,6 +9,7 @@
        addOn:  function(ymd){ その日で予定を追加する入力欄を開く; }
      });
      CAL.html() で HTML を得る。データが変わったら CAL.refresh()。
+   入力欄の部品：EvCal.timeInputs / EvCal.readTime（開始〜終了の時刻）、EvCal.placeList（場所の候補）。
    1つ目の引数は、ボタンの onclick から呼ぶための、グローバル変数の名前。 */
 (function(){
   var WD = "日月火水木金土";
@@ -127,4 +128,38 @@
     };
     return api;
   };
+
+  /* 時刻は1つの欄（time）に「19:00」または「19:00〜21:00」の形で保存する。 */
+  // 入力欄（開始〜終了）の HTML。id は prefix+"S" と prefix+"E"。
+  EvCal.timeInputs = function(prefix, time, cls){
+    var t = EvCal.splitTime(time), c = cls ? ' class="' + cls + '"' : "";
+    return '<div class="evc-trange"><input' + c + ' type="time" id="' + prefix + 'S" aria-label="開始時刻" value="' + esc(t[0]) + '">'
+      + '<span>〜</span><input' + c + ' type="time" id="' + prefix + 'E" aria-label="終了時刻" value="' + esc(t[1]) + '"></div>';
+  };
+  EvCal.splitTime = function(time){
+    var m = String(time || "").match(/^\s*(\d{1,2}:\d{2})?\s*(?:[〜～~\-–]\s*(\d{1,2}:\d{2}))?\s*$/);
+    return m ? [m[1] || "", m[2] || ""] : ["", ""];
+  };
+  // 入力欄から読む。おかしいときは {error:"…"}。
+  EvCal.readTime = function(prefix){
+    var a = (document.getElementById(prefix + "S") || {}).value || "", b = (document.getElementById(prefix + "E") || {}).value || "";
+    if (b && !a) return { error: "終了時刻だけでなく、開始時刻も入れてください" };
+    if (a && b && b <= a) return { error: "終了時刻は、開始時刻より後にしてください" };
+    return { time: a && b ? a + "〜" + b : a };
+  };
+  // 場所の入力候補（<datalist>）。使った回数が多い順。
+  EvCal.placeList = function(id, events, extra){
+    var n = {}, order = [];
+    (events || []).forEach(function(e){ var p = String(e.place || "").trim(); if (!p) return; if (!n[p]) { n[p] = 0; order.push(p); } n[p]++; });
+    (extra || []).forEach(function(p){ if (p && !n[p]) { n[p] = 0; order.push(p); } });
+    order.sort(function(a, b){ return n[b] - n[a]; });
+    return '<datalist id="' + id + '">' + order.slice(0, 30).map(function(p){ return '<option value="' + esc(p) + '">'; }).join("") + '</datalist>';
+  };
+  (function(){
+    var s = document.createElement("style"); s.id = "evc-css2";
+    s.textContent = ".evc-trange{display:flex;align-items:center;gap:8px}"
+      + ".evc-trange input{flex:1;min-width:0}"
+      + ".evc-trange span{color:#5a6472;font-weight:700}";
+    (document.head || document.documentElement).appendChild(s);
+  })();
 })();

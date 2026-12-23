@@ -11,7 +11,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="board-firebase.js"></script>
-<script src="event-cal.js"></script>
+<script src="event-cal.js?v=2"></script>
 <style>
 :root{--navy:#1f3a5f;--navy-pale:#e9eef5;--green-deep:#1a6b3c;--green-pale:#e8f5ee;--green-faint:#f2faf5;--amber-deep:#a86a00;--amber-pale:#fff8e8;--red:#c62f3e;--red-pale:#fff0f0;--blue-mid:#2a6cb5;--ink:#1a1a1a;--ink-mid:#444;--ink-light:#6b6b6b;--border:#d5dde6;--r:14px}
 *{box-sizing:border-box}
@@ -29,7 +29,7 @@ body{margin:0;background:#f4f6f9;color:var(--ink);font-family:"M PLUS Rounded 1c
 .card h2{margin:0 0 8px;font-size:16.5px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .note{font-size:13px;color:var(--ink-light);margin:4px 0}
 label.f{display:block;font-weight:700;font-size:13.5px;margin:12px 0 4px}
-input[type=text],input[type=tel],input[type=email],input[type=password],select,textarea{width:100%;font:inherit;font-size:16px;padding:9px 11px;border:1.5px solid #c8d1dc;border-radius:10px;background:#fff;color:var(--ink)}
+input[type=text],input[type=tel],input[type=email],input[type=password],input[type=date],input[type=time],select,textarea{width:100%;font:inherit;font-size:16px;padding:9px 11px;min-height:44px;border:1.5px solid #c8d1dc;border-radius:10px;background:#fff;color:var(--ink)}
 textarea{min-height:70px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:3px solid #b8c8de;border-color:var(--navy)}
 .btn{font:inherit;font-weight:800;font-size:15px;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--navy);color:#fff}
@@ -347,6 +347,7 @@ var TEXT_MAX=140;
 function myRole(gid){var m=me.members.filter(function(x){return x.groupId===gid;})[0];return m?m.role:null;}
 function myName(gid){var m=me.members.filter(function(x){return x.groupId===gid;})[0];return m?m.name:"";}
 function PP(id){for(var i=0;i<POSTS.length;i++) if(POSTS[i].id===id) return POSTS[i];return null;}
+function groupPlaces(gid){var a=EVENTS.filter(function(x){return x.groupId===gid;});POSTS.forEach(function(p){if(p.groupId===gid&&p.event)a.push(p.event);});return a;}
 function EV(id){for(var i=0;i<EVENTS.length;i++) if(EVENTS[i].id===id) return EVENTS[i];return null;}
 function tms(x){return x&&x.toMillis?x.toMillis():0;}
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
@@ -391,8 +392,9 @@ function composeCard(gid,isAdmin){
     h+='<p class="note" style="margin:0 0 4px">'+(isAdmin?"公開すると、この予定が団体のカレンダーにも載ります。":"担当者が確認して公開すると、この予定が団体のカレンダーにも載ります。")+'</p>'
       +'<label class="f" for="pEvTitle">カレンダーに出す名前</label><input type="text" id="pEvTitle" maxlength="60" placeholder="例：クリスマス会" value="'+esc(d.title||"")+'">'
       +'<div class="two"><div><label class="f" for="pEvDate">日付</label><input type="date" id="pEvDate" value="'+esc(d.date||"")+'"></div>'
-      +'<div><label class="f" for="pEvTime">時刻（任意）</label><input type="time" id="pEvTime" value="'+esc(d.time||"")+'"></div></div>'
-      +'<label class="f" for="pEvPlace">場所（任意）</label><input type="text" id="pEvPlace" maxlength="60" placeholder="例：文化センター" value="'+esc(d.place||"")+'">'
+      +'<div><label class="f" for="pEvTimeS">時刻（任意・開始〜終了）</label>'+EvCal.timeInputs("pEvTime",d.time||"")+'</div></div>'
+      +'<label class="f" for="pEvPlace">場所（任意）</label><input type="text" id="pEvPlace" maxlength="60" list="pEvPlaceList" autocomplete="off" placeholder="例：文化センター" value="'+esc(d.place||"")+'">'
+      +EvCal.placeList("pEvPlaceList",groupPlaces(gid))
       +'<label class="chk" style="font-weight:500"><input type="checkbox" id="pEvShare"'+((d.share!=null?d.share:g.calShare!==false)?" checked":"")+'>村全体のカレンダーにも載せる</label>';
   }
   h+='</div></div>';
@@ -439,7 +441,8 @@ function submitPost(gid,mode){
   if(S.img) d.imageUrl=S.img; else delete d.imageUrl;
   var ev=null;
   if(type==="event"&&!d.eventId){
-    ev={title:val("pEvTitle"),date:val("pEvDate"),time:val("pEvTime"),place:val("pEvPlace"),share:!!(document.getElementById("pEvShare")||{}).checked};
+    var ptm=EvCal.readTime("pEvTime"); if(ptm.error){toast(ptm.error);return;}
+    ev={title:val("pEvTitle"),date:val("pEvDate"),time:ptm.time,place:val("pEvPlace"),share:!!(document.getElementById("pEvShare")||{}).checked};
     if(mode!=="draft"&&(!ev.title||!ev.date)){toast("カレンダーに出す名前と日付を入力してください");return;}
     d.event=ev;
   }else if(type!=="event") delete d.event;
@@ -566,8 +569,9 @@ function eventsCard(gid){
   h+='<div class="app" style="background:#fafbfc"><b>'+(e?"予定を直す":dup?"予定を複製する（日付を選んでください）":"予定を追加する")+'</b>'
     +'<label class="f" for="eTitle">予定の名前</label><input type="text" id="eTitle" maxlength="60" placeholder="例：定期練習" value="'+esc(src?src.title:"")+'">'
     +'<div class="two"><div><label class="f" for="eDate">日付</label><input type="date" id="eDate" value="'+esc(dateV)+'"></div>'
-    +'<div><label class="f" for="eTime">時刻（任意）</label><input type="time" id="eTime" value="'+esc(src?src.time:"")+'"></div></div>'
-    +'<label class="f" for="ePlace">場所（任意）</label><input type="text" id="ePlace" maxlength="60" value="'+esc(src?src.place:"")+'">'
+    +'<div><label class="f" for="eTimeS">時刻（任意・開始〜終了）</label>'+EvCal.timeInputs("eTime",src?src.time:"")+'</div></div>'
+    +'<label class="f" for="ePlace">場所（任意）</label><input type="text" id="ePlace" maxlength="60" list="ePlaceList" autocomplete="off" placeholder="例：文化センター" value="'+esc(src?src.place:"")+'">'
+    +EvCal.placeList("ePlaceList",groupPlaces(gid))
     +'<label class="chk" style="font-weight:500"><input type="checkbox" id="eShare"'+((src?src.share:(G(gid)||{}).calShare!==false)?" checked":"")+'>村全体のカレンダーにも載せる</label>'
     +'<div class="btns"><button class="btn sm" onclick="saveEvent(\''+gid+'\')">'+(e?"保存する":"追加する")+'</button>'
     +(src?'<button class="linkbtn" onclick="S.evEdit=null;S.evDup=null;S.evDate=null;S.fresh=true;render()">'+(e?"直すのをやめる":"複製をやめる")+'</button>':"")+'</div>'
@@ -583,7 +587,8 @@ function eventRow(x){
 function dupEvent(id){S.evEdit=null;S.evDup=id;S.evDate=null;S.fresh=true;render();var c=document.getElementById("eDate");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.focus({preventScroll:true});}}
 function editEvent(id){S.evEdit=id;S.evDup=null;S.evDate=null;S.fresh=true;render();var c=document.getElementById("eTitle");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});}}
 function saveEvent(gid){
-  var x={title:val("eTitle"),date:val("eDate"),time:val("eTime"),place:val("ePlace"),share:document.getElementById("eShare").checked};
+  var tm=EvCal.readTime("eTime"); if(tm.error){toast(tm.error);return;}
+  var x={title:val("eTitle"),date:val("eDate"),time:tm.time,place:val("ePlace"),share:document.getElementById("eShare").checked};
   if(!x.title||!x.date){toast("予定の名前と日付を入力してください");return;}
   var p=S.evEdit?db.collection("events").doc(S.evEdit).update(Object.assign(x,{updatedAt:firebase.firestore.FieldValue.serverTimestamp()}))
                :db.collection("events").add(eventDoc(gid,x,null));
