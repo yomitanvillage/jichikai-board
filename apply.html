@@ -200,7 +200,7 @@ function viewInput(){
     +'<label class="chk" style="margin-top:12px"><input type="checkbox" data-f="agreed"'+(F.agreed?" checked":"")+(errs.agreed?' aria-invalid="true"':"")+'>確認事項を守って利用します</label>'+fieldErr("agreed")
     +'<div class="hp" aria-hidden="true"><label>この欄は空のままにしてください<input type="text" data-f="website" tabindex="-1" autocomplete="off"></label></div>'
     +'<div class="btns"><button type="button" class="btn" onclick="toConfirm()">入力内容を確認する</button></div></section>';
-  h+=contactHTML()+'<p class="foot">紙の申請書でも受け付けています（'+CONTACT_NAME+'の窓口・郵送）。</p>';
+  h+=contactHTML()+'<p class="foot">紙の申請書でも受け付けています（'+CONTACT_NAME+'の窓口）。</p>';
   return h;
 }
 function viewConfirm(){
