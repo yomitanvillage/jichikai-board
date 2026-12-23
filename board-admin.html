@@ -591,7 +591,7 @@ function membersCard(gid){
     h+='<h2 style="margin-top:16px;font-size:15px">投稿者を招待する</h2>'
       +'<div class="two"><div><label class="f" for="ivName">お名前</label><input type="text" id="ivName" placeholder="例：読谷 太郎"></div>'
       +'<div><label class="f" for="ivMail">メールアドレス</label><input type="email" id="ivMail" inputmode="email"></div></div>'
-      +'<p class="note">招待すると、その方に「パスワード設定のご案内」メールが届きます。見当たらないときは、迷惑メールのフォルダも見ていただくようお伝えください。携帯会社のメールは届かないことがあるので、できれば Gmail などをお使いください。</p>'
+      +'<p class="note">招待すると、その方にパスワードを決めるためのメールが届きます。「yomitan-jichikai-board」の名前で、「パスワードをリセット」という文面で届くこと、見当たらないときは迷惑メールのフォルダも見ていただくことを、その方へお伝えください。携帯会社のメールは届かないことがあるので、できれば Gmail などをお使いください。</p>'
       +'<div class="btns"><button class="btn sm" onclick="invitePoster(\''+gid+'\')">招待する</button></div></div>';
     h+='<p class="note">担当者が替わるときは、'+CONTACT_NAME+'（'+CONTACT_TEL+'）へご連絡ください。</p>';
   return h;
@@ -634,7 +634,7 @@ function approve(gid){
   }).then(function(){
     step="mail"; return sendSetupMail(mail);
   }).then(function(){
-    S.busy=false; setMsg("ok","「"+esc(a.groupName)+"」を承認しました。"+esc(mail)+" に「パスワード設定のご案内」を送りました。<br>迷惑メールに入ることがあります。担当者の方へ「届かないときは、迷惑メールのフォルダも見てください」とお伝えください。");render();window.scrollTo(0,0);
+    S.busy=false; setMsg("ok","「"+esc(a.groupName)+"」を承認しました。"+esc(mail)+" に「パスワード設定のご案内」を送りました。<br>メールは「yomitan-jichikai-board」の名前で、「パスワードをリセット」という文面で届きます。迷惑メールに入ることもあります。担当者の方へ、この2つをお伝えください。");render();window.scrollTo(0,0);
   }).catch(function(e){
     S.busy=false; console.warn(step,e);
     setMsg("err",step==="mail"?"承認はできましたが、案内メールを送れませんでした。「団体の一覧」からこの団体を開き、「案内メールを再送」を押してください。（"+esc(e.code||e)+"）"
