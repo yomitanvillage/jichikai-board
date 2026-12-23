@@ -327,14 +327,64 @@ function importPick(inp){
   }).catch(function(e){console.warn(e);setMsg("err","登録できませんでした（"+esc(e.message||e)+"）。");render();window.scrollTo(0,0);});
   inp.value="";
 }
+/* システム管理者：団体のメンバー。担当者の交代・追加は、団体から文化センターへの電話を受けて、ここで行う（担当者は1団体に ADMIN_MAX 人まで） */
+var ADMIN_MAX=2;
 function groupDetail(g,ms){
-  var h='<div style="padding:4px 2px">';
+  var stop=' onclick="event.stopPropagation()"', nA=ms.filter(function(m){return m.role==="groupAdmin";}).length;
+  var h='<div style="padding:4px 2px"'+stop+'>';
   if(!ms.length) h+='<p class="note">まだメンバーはいません（承認するとここに担当者が入ります）。</p>';
   ms.forEach(function(m){
-    h+='<div class="mem"><span class="badge '+(m.role==="groupAdmin"?"b-act":"b-pre")+'">'+(m.role==="groupAdmin"?"担当者":"投稿者")+'</span><span class="nm">'+esc(m.name)+'</span><span class="ml">'+esc(m.email)+'</span>'
-      +'<span class="act"><button class="btn line sm" onclick="event.stopPropagation();resend(\''+esc(m.email)+'\')">案内メールを再送</button></span></div>';
+    var adm=m.role==="groupAdmin", a=[];
+    a.push('<button class="btn line sm" onclick="resend(\''+esc(m.email)+'\')">案内メールを再送</button>');
+    if(!adm&&nA<ADMIN_MAX) a.push('<button class="btn line sm" onclick="setRole(\''+esc(m.id)+'\',\'groupAdmin\')">担当者にする</button>');
+    if(adm&&nA>1) a.push('<button class="btn line sm" onclick="setRole(\''+esc(m.id)+'\',\'poster\')">投稿者にする</button>');
+    if(!adm||nA>1) a.push('<button class="btn ng sm" onclick="removeMember(\''+esc(m.id)+'\')">外す</button>');
+    h+='<div class="mem"><span class="badge '+(adm?"b-act":"b-pre")+'">'+(adm?"担当者":"投稿者")+'</span><span class="nm">'+esc(m.name)+'</span><span class="ml">'+esc(m.email)+'</span>'
+      +'<span class="act">'+a.join("")+'</span></div>';
   });
+  if(g.status==="active"){
+    if(nA<ADMIN_MAX){
+      h+='<h2 style="margin-top:14px;font-size:15px">担当者を追加する</h2>'
+        +'<div class="two"><div><label class="f" for="gaName">お名前</label><input type="text" id="gaName" placeholder="例：読谷 太郎"></div>'
+        +'<div><label class="f" for="gaMail">メールアドレス</label><input type="email" id="gaMail" inputmode="email"></div></div>'
+        +'<div class="btns"><button class="btn sm" onclick="addGroupAdmin(\''+g.id+'\')">担当者を追加する</button></div>';
+    }
+    h+='<p class="note">担当者は1団体に'+ADMIN_MAX+'人までです。<b>交代</b>のときは、新しい担当者を追加してから（または投稿者を「担当者にする」を押してから）、前の担当者を「外す」か「投稿者にする」を押してください。担当者が1人のときは、外せません。<br>団体から電話を受けたら、申請書の代表者に確かめてから操作してください。</p>';
+  }
   return h+'</div>';
+}
+function memberById(id){for(var i=0;i<MEMBERS.length;i++) if(MEMBERS[i].id===id) return MEMBERS[i];return null;}
+function adminCount(gid){return MEMBERS.filter(function(m){return m.groupId===gid&&m.role==="groupAdmin";}).length;}
+function setRole(id,role){
+  var m=memberById(id); if(!m||m.role===role) return;
+  var n=adminCount(m.groupId);
+  if(role==="groupAdmin"&&n>=ADMIN_MAX){toast("担当者は"+ADMIN_MAX+"人までです");return;}
+  if(role==="poster"&&n<=1){toast("担当者が1人のときは、投稿者にできません");return;}
+  if(!confirm(m.name+"さん（"+m.email+"）を「"+(role==="groupAdmin"?"担当者":"投稿者")+"」にします。よろしいですか？"+(role==="groupAdmin"?"\n\n担当者は、記事の公開・差し戻し、予定の登録、投稿者の招待ができるようになります。":"\n\n記事の公開や予定の登録はできなくなります。")+"\n（その方が管理画面を開いたままのときは、開き直すと切り替わります）")) return;
+  db.collection("members").doc(id).update({role:role}).then(function(){toast((role==="groupAdmin"?"担当者":"投稿者")+"にしました");}).catch(function(e){toast("変えられませんでした（"+(e.code||e)+"）");});
+}
+function removeMember(id){
+  var m=memberById(id); if(!m) return;
+  if(m.role==="groupAdmin"&&adminCount(m.groupId)<=1){toast("担当者が1人のときは、外せません。先に新しい担当者を追加してください");return;}
+  if(!confirm(m.name+"さん（"+m.email+"）を「"+(m.groupName||"")+"」のメンバーから外します。よろしいですか？\n\nこの団体の管理画面に入れなくなります。これまでに公開した記事は残ります。")) return;
+  db.collection("members").doc(id).delete().then(function(){toast("外しました");}).catch(function(e){toast("外せませんでした（"+(e.code||e)+"）");});
+}
+function addGroupAdmin(gid){
+  var name=val("gaName"), mail=normMail(val("gaMail")), g=G(gid)||{};
+  if(adminCount(gid)>=ADMIN_MAX){toast("担当者は"+ADMIN_MAX+"人までです");return;}
+  if(!name){toast("お名前を入力してください");return;}
+  if(!validMail(mail)){toast("メールアドレスを確かめてください");return;}
+  var cur=memberById(gid+"__"+mail);
+  if(cur){toast(cur.role==="groupAdmin"?"この方はすでに担当者です":"この方は投稿者です。「担当者にする」を押してください");return;}
+  if(!confirm("「"+(g.name||"")+"」の担当者に、"+name+"さん（"+mail+"）を追加します。\n\nこのメールアドレスに「パスワード設定のご案内」を送ります。よろしいですか？")) return;
+  S.busy=true;render();
+  var step="account";
+  ensureAccount(mail).then(function(){
+    step="db";
+    return db.collection("members").doc(gid+"__"+mail).set({groupId:gid,groupName:g.name||"",email:mail,name:name,role:"groupAdmin",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:me.email});
+  }).then(function(){step="mail";return sendSetupMail(mail);})
+  .then(function(){S.busy=false;setMsg("ok","「"+esc(g.name||"")+"」の担当者に、"+esc(name)+"さんを追加しました。"+esc(mail)+" に案内メールを送りました。<br>メールは「yomitan-jichikai-board」の名前で、「パスワードをリセット」という文面で届きます。");render();window.scrollTo(0,0);})
+  .catch(function(e){S.busy=false;console.warn(step,e);setMsg("err",(step==="mail"?"追加はできましたが、案内メールを送れませんでした。「案内メールを再送」を押してください。":"追加できませんでした。")+"（"+esc(e.code||e)+"）");render();window.scrollTo(0,0);});
 }
 function renderKeepFocus(id){var el=document.getElementById(id),p=el?el.selectionStart:0;render();var n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(p,p);}catch(e){}}}
 
@@ -617,7 +667,7 @@ function membersCard(gid){
       +'<div><label class="f" for="ivMail">メールアドレス</label><input type="email" id="ivMail" inputmode="email"></div></div>'
       +'<p class="note">招待すると、その方にパスワードを決めるためのメールが届きます。「yomitan-jichikai-board」の名前で、「パスワードをリセット」という文面で届くこと、見当たらないときは迷惑メールのフォルダも見ていただくことを、その方へお伝えください。携帯会社のメールは届かないことがあるので、できれば Gmail などをお使いください。</p>'
       +'<div class="btns"><button class="btn sm" onclick="invitePoster(\''+gid+'\')">招待する</button></div></div>';
-    h+='<p class="note">担当者が替わるときは、'+CONTACT_NAME+'（'+CONTACT_TEL+'）へご連絡ください。</p>';
+    h+='<p class="note">担当者の交代や追加（1団体に2人まで）は、'+CONTACT_NAME+'（'+CONTACT_TEL+'）へお電話ください。</p>';
   return h;
 }
 
