@@ -53,6 +53,9 @@ svg{flex-shrink:0}
 
 h2{font-size:14px;font-weight:800;color:var(--ink-mid);margin:18px 0 8px;display:flex;align-items:center;gap:6px}
 .note{font-size:12px;color:var(--ink-light)}
+.visits{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--ink-light);margin:2px 0 10px}
+.visits b{font-size:15px;color:var(--ink-mid);font-family:"DM Mono",monospace}
+.board-head .visits{justify-content:flex-start;margin:6px 0 0}
 .hint{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-md);padding:9px 12px;font-size:12.5px;color:var(--ink-mid);margin-bottom:10px;display:flex;gap:8px;align-items:flex-start}
 .hint svg{color:var(--amber);margin-top:2px}
 
@@ -312,6 +315,11 @@ var TYPES={notice:"お知らせ",event:"イベント",urgent:"緊急"};
 var FED={"s-kodomo":"子ども会","s-kirari":"婦人会","s-seinen":"青年会","s-pta":"PTA"}; // 連合組織 → 加盟団体の種類
 var URGENT_DAYS=7;        // 緊急の記事をホームの一番上に出しておく日数
 var EV_BACK_MONTHS=6;     // 何か月前までの予定を読むか
+/* 訪問者数（今の自治会ボード index.html と同じ記録 siteStats/global・jichiStats/{団体ID}）
+   "off"    数えない（並行して動かしている今）
+   "groups" 自治会以外の団体だけ数える（1月の正式公開から。自治会とサイト全体は index.html が数えているので、二重に数えない）
+   "all"    サイト全体と自治会も数える（index.html をこの画面に入れ替えるとき） */
+var COUNT_VISITS="off";
 var db=null, INFO=null;
 var GROUPS=[], MSGS=[], POSTS=[], EVENTS=[];
 var BOARD={};             // {団体ID:{items:[記事],cond:[おくやみ],loaded:bool}} 開いたボードの記事
@@ -514,7 +522,7 @@ function sbBind(){
 function viewHome(){
   var h='<div class="sb-view">'+btn(S.homeView==="scrap"?"on":"","view","scrap","スクラップ")+btn(S.homeView==="list"?"on":"","view","list","リスト")+'</div>';
   if(!postsReady()) return h+loadingBox(FAILED.msgs&&FAILED.posts?"posts":"_");
-  return h+(S.homeView==="scrap"?viewScrap():viewHomeList());
+  return visitBar("global")+h+(S.homeView==="scrap"?viewScrap():viewHomeList());
 }
 function viewHomeList(){
   var h=catChips()+'<div class="sub">'+btn(S.homeMode==="all"?"on":"","mode","all","すべての新着")+btn(S.homeMode==="fav"?"on":"","mode","fav","お気に入りの新着")+'</div>';
@@ -589,7 +597,7 @@ function viewBoard(){
   if(!g) return back+'<div class="empty">この団体は見つかりませんでした。</div>';
   var rel=relatedOf(g), j=JINFO[g.id], b=BOARD[g.id];
   var h=back+'<div class="board-head c-'+g.cat+'"><div class="row"><div class="nm">'+esc(g.name)+'<div class="note">'+CATS[g.cat]+(g.cat!=="j"?" ＞ "+esc(g.sub):"")+'</div></div>'+favBtn(g,26,S.favs.indexOf(g.id)>=0)+'</div>'
-    +(g.activity?'<div class="note act">'+icn(P.cal,13,true)+' 定例活動：'+esc(g.activity)+'</div>':"")
+    +(isActive(g)?visitBar(g.id):"")+(g.activity?'<div class="note act">'+icn(P.cal,13,true)+' 定例活動：'+esc(g.activity)+'</div>':"")
     +(j?'<div class="contact"><a href="tel:'+j.tel.replace(/-/g,"")+'">'+icn(P.phone,14)+' '+j.tel+'</a><a href="https://www.google.com/maps/search/?api=1&query='+j.lat+','+j.lng+'" target="_blank" rel="noopener">'+icn(P.pin,14,true)+' '+esc(j.addr.replace("沖縄県中頭郡",""))+'</a>'
       +[["hp","ホームページ"],["instagram","Instagram"],["youtube","YouTube"]].map(function(x){return j[x[0]]?'<a href="'+esc(j[x[0]])+'" target="_blank" rel="noopener">'+icn(P.link,14,true)+' '+x[1]+'</a>':"";}).join("")+'</div>':"")
     +'<div class="urlrow"><span>このボードのURL</span><code>'+esc(boardURL(g.id))+'</code>'+btn("","copy",g.id,"コピー")+'</div>'
@@ -676,7 +684,7 @@ function top0(){window.scrollTo(0,0);}
 function openBoard(id,btab){
   S.tab="groups";S.board=id;S.btab=btab||"posts";S.flash=null;
   if(location.hash!=="#g-"+id) history.pushState(null,"","#g-"+id);
-  watchBoard(id);render();top0();
+  watchBoard(id);visitBoard(id);render();top0();
 }
 function goPost(key){
   var p=findPost(key);if(!p) return;
@@ -687,7 +695,7 @@ function goPost(key){
 function goEv(id){var e=EV(id);if(!e) return;var a=e.date.split("-");S.bcalY=+a[0];S.bcalM=a[1]-1;openBoard(e.g,"cal");}
 function route(){ // 団体ごとのURL（#g-団体ID）
   var m=/^#g-([\w-]+)$/.exec(location.hash);
-  if(m){S.tab="groups";S.board=m[1];S.btab="posts";if(db) watchBoard(m[1]);}else S.board=null;
+  if(m){S.tab="groups";S.board=m[1];S.btab="posts";if(db){watchBoard(m[1]);visitBoard(m[1]);}}else S.board=null;
   render();
 }
 var ACT={
@@ -732,7 +740,7 @@ function start(){
   db.collection("groups").onSnapshot(function(s){
     GROUPS=s.docs.map(function(d){var x=d.data();return {id:d.id,name:String(x.name||""),cat:x.cat,sub:String(x.sub||""),status:x.status,no:x.no,activity:x.activity,order:Number(x.order)||0};})
       .filter(function(g){return okId(g.id)&&CATS.hasOwnProperty(g.cat);}).sort(function(a,b){return a.order-b.order;});
-    LOADED.groups=true;onData();
+    LOADED.groups=true;if(S.board) visitBoard(S.board);onData();
   },function(e){console.warn(e);fail("groups")();});
   listenNew(db.collection("messages"),100,function(s){MSGS=items("m",s);LOADED.msgs=true;onData();},fail("msgs"));
   listenNew(db.collection("posts").where("status","==","published"),100,function(s){POSTS=items("p",s);LOADED.posts=true;onData();},fail("posts"));
@@ -751,12 +759,36 @@ function watchBoard(gid){
     b.cond=s.docs.map(function(d){var x=d.data(),t=tsDate(x.timestamp)||new Date();return {t:t.getTime(),date:t.getFullYear()+"年"+(t.getMonth()+1)+"月"+t.getDate()+"日",text:String(x.text||"")};}).sort(byNew);onData();
   },function(){b.condFailed=true;onData();});
 }
+/* ── 訪問者数（COUNT_VISITS で数えるものだけ。表示も数えているものだけ） ── */
+var VISITS={}, COUNTED={};
+function visitKeys(){var d=new Date(),m=d.getMonth()+1;return {m:"m_"+d.getFullYear()+"_"+m,d:"d_"+d.getFullYear()+"_"+m+"_"+d.getDate()};}
+/* 同じ人が開き直しても、ブラウザを閉じるまでは1回と数える（index.html と同じ sv_counted / jv_団体ID） */
+function countsHere(id){return COUNT_VISITS==="all"||(COUNT_VISITS==="groups"&&id!=="global"&&!/^j\d\d$/.test(id));}
+function countVisit(col,id,key){
+  if(!countsHere(id)||!db||COUNTED[key]) return;
+  COUNTED[key]=1;
+  try{if(sessionStorage.getItem(key)) return;sessionStorage.setItem(key,"1");}catch(e){}
+  var k=visitKeys(), inc=firebase.firestore.FieldValue.increment(1), u={total:inc};u[k.m]=inc;u[k.d]=inc;
+  db.collection(col).doc(id).set(u,{merge:true}).catch(function(e){console.warn("訪問者数を記録できませんでした：",e);});
+}
+function watchVisits(id){ // id は "global"（サイト全体）か 団体ID
+  if(!countsHere(id)||!db||VISITS[id]) return;
+  VISITS[id]={};
+  db.collection(id==="global"?"siteStats":"jichiStats").doc(id).onSnapshot(function(d){VISITS[id]=d.exists?d.data():{};onData();},function(e){console.warn(e);});
+}
+function visitBar(id){
+  var v=countsHere(id)&&VISITS[id];if(!v) return "";
+  var n=function(x){return Number(x)>0?Number(x):0;};
+  return '<div class="visits">'+icn(P.users,14)+'今日 <b>'+n(v[visitKeys().d])+'</b>人／累計 <b>'+n(v.total)+'</b>人が訪問</div>';
+}
+function visitBoard(gid){var g=G(gid);if(g&&isActive(g)){countVisit("jichiStats",gid,"jv_"+gid);watchVisits(gid);}}
+
 route();
 boardFirebase(function(d,info){
   INFO=info;
   if(info.env==="dev"){var bar=document.getElementById("envbar");bar.className="envbar";bar.textContent=info.error?"練習用 Firebase の設定がありません（dev/dev-config.js）。本番には接続しません。":"練習用 Firebase に接続中："+info.projectId+"（本番ではありません）";}
   if(!d){["groups","msgs","posts","events"].forEach(function(k){FAILED[k]=true;});render();return;}
-  db=d;start();if(S.board) watchBoard(S.board);
+  db=d;countVisit("siteStats","global","sv_counted");watchVisits("global");start();if(S.board) watchBoard(S.board);
 });
 </script>
 </body>
