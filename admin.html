@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-<script src="event-cal.js?v=2"></script>
+<script src="event-cal.js?v=3"></script>
 <style>
 :root {
   --navy:       #1a3a6b;
@@ -241,7 +241,8 @@ body { font-family: "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sa
 .ev-intro { font-size: 13px; color: var(--ink-mid); line-height: 1.7; margin-bottom: 12px; }
 .ev-row2 { display: flex; flex-direction: column; }
 .ev-row2 > div { min-width: 0; }
-#adminpanel-event input[type=date].form-input, #adminpanel-event input[type=time].form-input { min-height: 46px; font-size: 16px; }
+#adminpanel-event input[type=date].form-input, #adminpanel-event select.form-select { min-height: 46px; font-size: 16px; }
+#adminpanel-event .evc-tsel select.form-select { padding: 8px 26px 8px 10px; background-position: right 8px center; }
 .ev-share { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin: 4px 0 14px; cursor: pointer; }
 .ev-share input { width: 18px; height: 18px; }
 .ev-cancel { background: none; border: none; color: var(--ink-mid); font-family: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; margin-right: 8px; }
@@ -557,8 +558,8 @@ body { font-family: "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sa
             <input class="form-input" type="date" id="ev-date">
           </div>
           <div class="form-group">
-            <label class="form-label" for="ev-timeS">時刻（任意・開始〜終了）</label>
-            <div class="evc-trange"><input class="form-input" type="time" id="ev-timeS" aria-label="開始時刻"><span>〜</span><input class="form-input" type="time" id="ev-timeE" aria-label="終了時刻"></div>
+            <label class="form-label" for="ev-timeSH">時刻（任意・開始〜終了）</label>
+            <div id="ev-time-box"></div>
           </div>
         </div>
         <div class="form-group">
@@ -1132,6 +1133,7 @@ function evListHtml(items){
   if(past.length) h+='<details class="ev-past"><summary>終わった予定（'+past.length+'件）</summary>'+past.map(function(x){ return evCard(x,true); }).join("")+'</details>';
   return h;
 }
+document.getElementById("ev-time-box").innerHTML=EvCal.timeInputs("ev-time","","form-select");
 var ADM_CAL=EvCal("ADM_CAL",{
   el:"admin-event-list",
   events:function(){ return Object.keys(eventStore).map(function(k){ return eventStore[k]; }); },
@@ -1149,9 +1151,7 @@ function evVal(id){ return document.getElementById(id).value.trim(); }
 function setEventForm(x,mode){ // mode: "edit"=直す ／ "dup"=複製（日付は空にして選び直す）
   document.getElementById("ev-title").value=x?x.title:"";
   document.getElementById("ev-date").value=x&&mode!=="dup"?x.date:"";
-  var tm=EvCal.splitTime(x?x.time:"");
-  document.getElementById("ev-timeS").value=tm[0];
-  document.getElementById("ev-timeE").value=tm[1];
+  document.getElementById("ev-time-box").innerHTML=EvCal.timeInputs("ev-time",x?x.time:"","form-select");
   document.getElementById("ev-place").value=x?(x.place||""):"";
   document.getElementById("ev-share").checked=x?!!x.share:true;
   document.getElementById("ev-save-btn").textContent=mode==="edit"?"保存する":"追加する";

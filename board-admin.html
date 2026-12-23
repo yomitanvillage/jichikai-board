@@ -11,7 +11,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="board-firebase.js"></script>
-<script src="event-cal.js?v=2"></script>
+<script src="event-cal.js?v=3"></script>
 <style>
 :root{--navy:#1f3a5f;--navy-pale:#e9eef5;--green-deep:#1a6b3c;--green-pale:#e8f5ee;--green-faint:#f2faf5;--amber-deep:#a86a00;--amber-pale:#fff8e8;--red:#c62f3e;--red-pale:#fff0f0;--blue-mid:#2a6cb5;--ink:#1a1a1a;--ink-mid:#444;--ink-light:#6b6b6b;--border:#d5dde6;--r:14px}
 *{box-sizing:border-box}
@@ -391,8 +391,8 @@ function composeCard(gid,isAdmin){
     var d=(e&&e.event)||{};
     h+='<p class="note" style="margin:0 0 4px">'+(isAdmin?"公開すると、この予定が団体のカレンダーにも載ります。":"担当者が確認して公開すると、この予定が団体のカレンダーにも載ります。")+'</p>'
       +'<label class="f" for="pEvTitle">カレンダーに出す名前</label><input type="text" id="pEvTitle" maxlength="60" placeholder="例：クリスマス会" value="'+esc(d.title||"")+'">'
-      +'<div class="two"><div><label class="f" for="pEvDate">日付</label><input type="date" id="pEvDate" value="'+esc(d.date||"")+'"></div>'
-      +'<div><label class="f" for="pEvTimeS">時刻（任意・開始〜終了）</label>'+EvCal.timeInputs("pEvTime",d.time||"")+'</div></div>'
+      +'<div class="two"><div><label class="f" for="pEvDate">日付</label><input type="date" id="pEvDate" value="'+esc(d.date||"")+'"></div></div>'
+      +'<label class="f" for="pEvTimeSH">時刻（任意・開始〜終了）</label>'+EvCal.timeInputs("pEvTime",d.time||"")
       +'<label class="f" for="pEvPlace">場所（任意）</label><input type="text" id="pEvPlace" maxlength="60" list="pEvPlaceList" autocomplete="off" placeholder="例：文化センター" value="'+esc(d.place||"")+'">'
       +EvCal.placeList("pEvPlaceList",groupPlaces(gid))
       +'<label class="chk" style="font-weight:500"><input type="checkbox" id="pEvShare"'+((d.share!=null?d.share:g.calShare!==false)?" checked":"")+'>村全体のカレンダーにも載せる</label>';
@@ -568,8 +568,8 @@ function eventsCard(gid){
   var dateV=e?e.date:dup?"":(S.evDate||"");
   h+='<div class="app" style="background:#fafbfc"><b>'+(e?"予定を直す":dup?"予定を複製する（日付を選んでください）":"予定を追加する")+'</b>'
     +'<label class="f" for="eTitle">予定の名前</label><input type="text" id="eTitle" maxlength="60" placeholder="例：定期練習" value="'+esc(src?src.title:"")+'">'
-    +'<div class="two"><div><label class="f" for="eDate">日付</label><input type="date" id="eDate" value="'+esc(dateV)+'"></div>'
-    +'<div><label class="f" for="eTimeS">時刻（任意・開始〜終了）</label>'+EvCal.timeInputs("eTime",src?src.time:"")+'</div></div>'
+    +'<div class="two"><div><label class="f" for="eDate">日付</label><input type="date" id="eDate" value="'+esc(dateV)+'"></div></div>'
+    +'<label class="f" for="eTimeSH">時刻（任意・開始〜終了）</label>'+EvCal.timeInputs("eTime",src?src.time:"")
     +'<label class="f" for="ePlace">場所（任意）</label><input type="text" id="ePlace" maxlength="60" list="ePlaceList" autocomplete="off" placeholder="例：文化センター" value="'+esc(src?src.place:"")+'">'
     +EvCal.placeList("ePlaceList",groupPlaces(gid))
     +'<label class="chk" style="font-weight:500"><input type="checkbox" id="eShare"'+((src?src.share:(G(gid)||{}).calShare!==false)?" checked":"")+'>村全体のカレンダーにも載せる</label>'

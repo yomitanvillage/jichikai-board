@@ -130,11 +130,22 @@
   };
 
   /* 時刻は1つの欄（time）に「19:00」または「19:00〜21:00」の形で保存する。 */
-  // 入力欄（開始〜終了）の HTML。id は prefix+"S" と prefix+"E"。
+  // 入力欄（開始〜終了）の HTML。「時」と「分」を選ぶ形。分は 00 から（5分きざみ）。
+  // id は 開始＝prefix+"SH"・prefix+"SM"、終了＝prefix+"EH"・prefix+"EM"。label の for は prefix+"SH" に。
+  function hm(id, v, what, cls){
+    var t = String(v || "").split(":"), h = t[0] ? String(+t[0]) : "", m = t[1] || "00", c = cls ? ' class="' + cls + '"' : "";
+    var ho = '<option value="">--</option>';
+    for (var i = 0; i < 24; i++) ho += '<option value="' + i + '"' + (String(i) === h ? " selected" : "") + '>' + i + '</option>';
+    var mo = "", mins = [];
+    for (var k = 0; k < 60; k += 5) mins.push(p2(k));
+    if (mins.indexOf(m) < 0) { mins.push(m); mins.sort(); }   // 5分きざみ以外の、前に入れた時刻も残す
+    mins.forEach(function(x){ mo += '<option value="' + x + '"' + (x === m ? " selected" : "") + '>' + x + '</option>'; });
+    return '<span class="evc-tsel"><select' + c + ' id="' + id + 'H" aria-label="' + what + '（時）">' + ho + '</select><span>時</span>'
+      + '<select' + c + ' id="' + id + 'M" aria-label="' + what + '（分）">' + mo + '</select><span>分</span></span>';
+  }
   EvCal.timeInputs = function(prefix, time, cls){
-    var t = EvCal.splitTime(time), c = cls ? ' class="' + cls + '"' : "";
-    return '<div class="evc-trange"><input' + c + ' type="time" id="' + prefix + 'S" aria-label="開始時刻" value="' + esc(t[0]) + '">'
-      + '<span>〜</span><input' + c + ' type="time" id="' + prefix + 'E" aria-label="終了時刻" value="' + esc(t[1]) + '"></div>';
+    var t = EvCal.splitTime(time);
+    return '<div class="evc-trange">' + hm(prefix + "S", t[0], "開始時刻", cls) + '<span class="evc-tilde">〜</span>' + hm(prefix + "E", t[1], "終了時刻", cls) + '</div>';
   };
   EvCal.splitTime = function(time){
     var m = String(time || "").match(/^\s*(\d{1,2}:\d{2})?\s*(?:[〜～~\-–]\s*(\d{1,2}:\d{2}))?\s*$/);
@@ -142,7 +153,8 @@
   };
   // 入力欄から読む。おかしいときは {error:"…"}。
   EvCal.readTime = function(prefix){
-    var a = (document.getElementById(prefix + "S") || {}).value || "", b = (document.getElementById(prefix + "E") || {}).value || "";
+    function rd(id){ var h = (document.getElementById(id + "H") || {}).value || ""; if (h === "") return ""; return p2(+h) + ":" + ((document.getElementById(id + "M") || {}).value || "00"); }
+    var a = rd(prefix + "S"), b = rd(prefix + "E");
     if (b && !a) return { error: "終了時刻だけでなく、開始時刻も入れてください" };
     if (a && b && b <= a) return { error: "終了時刻は、開始時刻より後にしてください" };
     return { time: a && b ? a + "〜" + b : a };
@@ -157,9 +169,10 @@
   };
   (function(){
     var s = document.createElement("style"); s.id = "evc-css2";
-    s.textContent = ".evc-trange{display:flex;align-items:center;gap:8px}"
-      + ".evc-trange input{flex:1;min-width:0}"
-      + ".evc-trange span{color:#5a6472;font-weight:700}";
+    s.textContent = ".evc-trange{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}"
+      + ".evc-tsel{display:flex;align-items:center;gap:4px;flex:0 1 230px;min-width:170px}"
+      + ".evc-tsel select{flex:1;min-width:64px;width:auto}"
+      + ".evc-tsel span,.evc-tilde{color:#5a6472;font-weight:700;font-size:14px}";
     (document.head || document.documentElement).appendChild(s);
   })();
 })();
