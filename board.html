@@ -181,6 +181,8 @@ mark{background:#ffe58a;border-radius:2px;padding:0 1px}
 .scrap.urgent .stamp{position:absolute;right:10px;top:8px;border:2px solid var(--red-soft);color:var(--red-soft);font-weight:800;font-size:12px;padding:0 6px;border-radius:4px;transform:rotate(6deg)}
 .scrap.sev .sdate{font-weight:800;font-size:18px;color:var(--c);line-height:1.2}
 .scrap.sev .sdate small{font-size:11px;color:var(--ink-light);font-weight:700;margin-left:4px}
+.sb-sep{grid-column:1 / -1;display:flex;align-items:center;gap:8px;margin:6px 2px 0;font-size:12.5px;font-weight:700;color:#8a7f69}.sb-sep:before,.sb-sep:after{content:"";flex:1;border-top:1px dashed #cfc4a8}
+.sb-mini{grid-column:1 / -1;text-align:center;color:#6f6550;font-size:12.5px;padding:6px 10px 0}
 .sb-note{font-size:11.5px;color:#8a7f69;margin:14px 4px 0;line-height:1.6}
 .sb-more{grid-column:1 / -1;justify-self:center;border:1.5px dashed #cbbd9e;background:transparent;color:#7a6e55;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:700;font-family:inherit}
 .sb-flip{text-align:center;font-size:12px;color:var(--ink-light);margin-top:6px;font-weight:700}
@@ -335,7 +337,7 @@ function okId(id){return typeof id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(id);
 var now0=new Date();
 var S={tab:"home",cat:"all",sub:"all",homeMode:"all",homeView:lsGet("cb_view","scrap")==="list"?"list":"scrap",board:null,btab:"posts",
   favs:initFavs(),myJ:lsGet("cb_myj",null),open:{},gq:"",q:"",jsort:"number",pos:null,
-  calY:now0.getFullYear(),calM:now0.getMonth(),calDay:null,calFav:false,bcalY:now0.getFullYear(),bcalM:now0.getMonth(),sbPage:0,flash:null,listN:30};
+  calY:now0.getFullYear(),calM:now0.getMonth(),calDay:null,calFav:false,bcalY:now0.getFullYear(),bcalM:now0.getMonth(),sbPage:Math.max(0,Math.min(5,Number(lsGet("cb_sbpage",0))||0)),flash:null,listN:30};
 if(!okId(S.myJ)) S.myJ=S.favs.filter(function(id){return /^j\d\d$/.test(id);})[0]||null;
 
 /* ── 共通 ── */
@@ -457,7 +459,9 @@ function postsReady(){return LOADED.msgs||LOADED.posts;}
    1. 1ページ目は「わたしの自治会」。選んだ自治会と、その地域の団体だけ
    2. 2ページ目は「自治会通信」。ほかの団体と混ぜない
    3. 分類ごとにページを分け、1団体につき新しい2件まで
-   4. 緊急の記事は、出てから7日間、1ページ目の一番上に出す */
+   4. 緊急の記事は、出てから7日間、1ページ目の一番上に出す
+   5. 1ページ目を空にしない。地域の記事が少ないときは、村のみんなの新着で埋める */
+var MY_MIN=6; /* 1ページ目に並べたい記事の数。地域の記事がこれより少ないと、村の新着で埋める */
 function capPerGroup(list,n){var c={};return list.filter(function(p){c[p.g]=(c[p.g]||0)+1;return c[p.g]<=n;});}
 function isHot(p){return p.type==="urgent"&&Date.now()-p.t<URGENT_DAYS*864e5;}
 function scrap(p){
@@ -479,11 +483,15 @@ function sbPages(){
   var hot=all.filter(isHot), cool=all.filter(function(p){return !isHot(p);});
   var upcoming=sharedEvents().filter(function(e){return e.date>=t;}).sort(byDate);
   var opts='<option value="">自治会を選ぶ</option>'+GROUPS.filter(function(g){return g.cat==="j";}).map(function(g){return '<option value="'+g.id+'"'+(g.id===S.myJ?" selected":"")+'>'+esc(g.name)+'</option>';}).join("");
-  var mine=cool.filter(function(p){return inMy(p.g);}).slice(0,12).map(scrap).join("")+upcoming.filter(function(e){return inMy(e.g);}).slice(0,2).map(scrapEv).join("");
+  var myPosts=my?cool.filter(function(p){return inMy(p.g);}).slice(0,12):[], myEv=my?upcoming.filter(function(e){return inMy(e.g);}).slice(0,3):[];
+  var fill=capPerGroup(cool.filter(function(p){return !my||!inMy(p.g);}),1).slice(0,Math.max(0,MY_MIN-myPosts.length));
+  var mine=(my&&!myPosts.length?'<div class="sb-mini">'+esc(my.name)+'と、この地域の団体の記事は、まだありません。</div>':"")
+    +myPosts.map(scrap).join("")+myEv.map(scrapEv).join("")
+    +(fill.length?'<div class="sb-sep">村のみんなの新着</div>'+fill.map(scrap).join(""):"");
   pages.push({cat:"j",label:"わたしの自治会",sub:my?esc(my.name)+"と、この地域の団体":"",
     extra:'<select id="myj" aria-label="わたしの自治会を選ぶ">'+opts+'</select>',
-    items:hot.map(scrap).join("")+(my?(mine||'<div class="sb-empty">まだ記事がありません。</div>'):'<div class="sb-empty">右上の「自治会を選ぶ」で、お住まいの自治会を選んでください。<br>自治会と、その地域の団体の記事がここに集まります。</div>'),
-    note:"選んだ自治会と、その地域の青年会・子ども会などの記事です。緊急のお知らせは、"+URGENT_DAYS+"日間ここの一番上に出ます。"});
+    items:hot.map(scrap).join("")+(my?"":'<div class="sb-empty">右上の「自治会を選ぶ」で、お住まいの自治会を選んでください。<br>自治会と、その地域の団体の記事がここに集まります。</div>')+mine,
+    note:"選んだ自治会と、その地域の青年会・子ども会などの記事です。少ないときは、村のみんなの新着も並べます。緊急のお知らせは、"+URGENT_DAYS+"日間ここの一番上に出ます。"});
   var js=capPerGroup(cool.filter(function(p){return cat(p)==="j";}),2);
   pages.push({cat:"j",label:"自治会通信",sub:js.length+"本",items:js.map(scrap).join(""),note:"自治会の記事だけのページです。1つの自治会につき、新しい2本まで。"});
   var fv=capPerGroup(cool.filter(function(p){return S.favs.indexOf(p.g)>=0;}),2);
@@ -516,7 +524,7 @@ function sbBind(){
   el.scrollLeft=S.sbPage*(el.clientWidth+12);
   el.addEventListener("scroll",function(){
     var i=Math.round(el.scrollLeft/(el.clientWidth+12)); if(i===S.sbPage) return;
-    S.sbPage=i;document.querySelectorAll(".sb-dots button").forEach(function(b,k){b.className=k===i?"on":"";});
+    S.sbPage=i;lsSet("cb_sbpage",i);document.querySelectorAll(".sb-dots button").forEach(function(b,k){b.className=k===i?"on":"";});
   },{passive:true});
 }
 function viewHome(){
@@ -714,7 +722,7 @@ document.addEventListener("input",function(ev){
 });
 document.addEventListener("change",function(ev){
   if(ev.target.id==="calfav"){S.calFav=ev.target.checked;S.calDay=null;render();}
-  if(ev.target.id==="myj"){S.myJ=ev.target.value||null;lsSet("cb_myj",S.myJ);S.sbPage=0;pendingRender=false;render();}
+  if(ev.target.id==="myj"){S.myJ=ev.target.value||null;lsSet("cb_myj",S.myJ);S.sbPage=0;lsSet("cb_sbpage",0);pendingRender=false;render();}
 });
 document.addEventListener("focusout",function(ev){if(ev.target.id==="myj"&&pendingRender){pendingRender=false;setTimeout(render,0);}});
 window.addEventListener("popstate",route);
