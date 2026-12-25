@@ -813,6 +813,24 @@ function visitBar(id){
 }
 function visitBoard(gid){var g=G(gid);if(g&&isActive(g)){countVisit("jichiStats",gid,"jv_"+gid);watchVisits(gid);}}
 
+/* ── 入口ごとの数（どの周知から来たか） ──
+   URL の末尾に ?from=line などを付けて案内する。来た入口を siteStats/sources に、ブラウザを閉じるまで1回だけ数える。
+   数えたら URL から ?from= を消す（ブックマークや共有で、同じ入口として数え直さないように）。
+   入口を足すときは、board-admin.html の SOURCES も同じにする */
+var SOURCES={line:"村公式LINE",koho:"広報よみたん",pop:"役場の窓口のポップ",flyer:"チラシ",kairan:"回覧板・公民館",event:"行事の会場"};
+var ENTRY=(function(){
+  var m=/[?&]from=([^&#]*)/.exec(location.search); if(!m) return null;
+  var q=location.search.replace(/([?&])from=[^&#]*&?/,"$1").replace(/[?&]$/,"");
+  try{history.replaceState(null,"",location.pathname+q+location.hash);}catch(e){}
+  return SOURCES.hasOwnProperty(m[1])?m[1]:null;
+})();
+function countEntry(){
+  if(!ENTRY||!db) return;
+  try{if(sessionStorage.getItem("src_counted")) return;sessionStorage.setItem("src_counted","1");}catch(e){}
+  var k=visitKeys(), inc=firebase.firestore.FieldValue.increment(1), u={}; u[ENTRY]={total:inc}; u[ENTRY][k.m]=inc; u[ENTRY][k.d]=inc;
+  db.collection("siteStats").doc("sources").set(u,{merge:true}).catch(function(e){console.warn("入口の数を記録できませんでした：",e);});
+}
+
 /* ── 初めて開いた人へのお知らせ（正式公開の日から）
    「次回から表示しない」に印を付けて閉じると、そのスマホでは出さない。
    印を付けずに閉じたときは、ブラウザを閉じるまでは出さず、次に開いたときにまた出す。 */
@@ -840,7 +858,7 @@ boardFirebase(function(d,info){
   INFO=info;
   if(info.env==="dev"){var bar=document.getElementById("envbar");bar.className="envbar";bar.textContent=info.error?"練習用 Firebase の設定がありません（dev/dev-config.js）。本番には接続しません。":"練習用 Firebase に接続中："+info.projectId+"（本番ではありません）";}
   if(!d){["groups","msgs","posts","events"].forEach(function(k){FAILED[k]=true;});render();return;}
-  db=d;countVisit("siteStats","global","sv_counted");watchVisits("global");start();if(S.board) watchBoard(S.board);
+  db=d;countEntry();countVisit("siteStats","global","sv_counted");watchVisits("global");start();if(S.board) watchBoard(S.board);
 });
 </script>
 </body>

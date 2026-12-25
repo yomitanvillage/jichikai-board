@@ -114,6 +114,7 @@ details.past{margin-top:8px}details.past summary{cursor:pointer;font-size:13.5px
 .dtiles b{display:block;font-size:24px;font-weight:800;color:var(--navy);font-family:"DM Mono",ui-monospace,monospace}
 .dtiles span{display:block;font-size:12.5px;color:var(--ink-mid)}.dtiles small{display:block;font-size:12px;color:var(--ink-light);margin-top:2px}
 .drank{margin:0;padding-left:22px;font-size:14px}.drank li{padding:3px 0;border-bottom:1px dashed #e3e3e3}
+.dentry td.n{text-align:right;font-family:"DM Mono",ui-monospace,monospace}.dbar1{display:block;height:10px;border-radius:5px;background:var(--green-deep);min-width:2px}
 .drank li{display:list-item}.drank li span{display:inline}.drank li b{float:right;margin-left:10px}
 </style>
 </head>
@@ -893,6 +894,7 @@ function loadDash(){
     events:db.collection("events").get().then(docs),
     stats:db.collection("jichiStats").get().then(docs),
     site:db.collection("siteStats").doc("global").get().then(function(x){return x.exists?x.data():{};}),
+    src:db.collection("siteStats").doc("sources").get().then(function(x){return x.exists?x.data():{};}),
     msgs:fsAgg("messages",(function(){var a=[];if(mStart) a.push(ff("timestamp","GREATER_THAN_OR_EQUAL",mStart));if(mEnd) a.push(ff("timestamp","LESS_THAN",mEnd));return a;})(),{count:{}},(mStart||mEnd)?"timestamp":null)
   };
   var keys=Object.keys(tasks);
@@ -913,7 +915,7 @@ function viewDash(){
   h+=dashTodo(o);
   h+=dashSpread();
   if(!o) return h+'<div class="card"><p class="empty">読み込んでいます…</p></div>';
-  return h+dashPosting(o)+dashReaction(o)+dashJichi(o);
+  return h+dashPosting(o)+dashReaction(o)+dashEntry(o)+dashJichi(o);
 }
 /* 1. 今日やること */
 function dashTodo(o){
@@ -984,6 +986,22 @@ function dashReaction(o){
   h+='<h3 class="dh3">訪問者の多い団体（'+r.label+'）</h3>'+(vis.length?'<ol class="drank">'+vis.slice(0,5).map(function(x){return '<li><span>'+esc(x.g.name)+'</span><b>'+x.n.toLocaleString()+'人</b></li>';}).join("")+'</ol>':'<p class="note">まだ数がありません。</p>');
   return h+'</div>';
 }
+/* 入口ごとの数（board.html の ?from= で数える。キーは board.html の SOURCES と同じにする） */
+var SOURCES={line:"村公式LINE",koho:"広報よみたん",pop:"役場の窓口のポップ",flyer:"チラシ",kairan:"回覧板・公民館",event:"行事の会場"};
+var BOARD_URL="https://yomitanvillage.github.io/jichikai-board/board.html";
+function dashEntry(o){
+  var r=o.range, src=o.src||{}, rows=Object.keys(SOURCES).map(function(k){var x=src[k]||{};return {k:k,n:Number(x[r.mk])||0,t:Number(x.total)||0};});
+  var mx=Math.max(1,Math.max.apply(null,rows.map(function(x){return x.n;})));
+  var h='<div class="card"><h2>入口ごとの数<span class="note">（地域ボードを開いた入口・'+r.label+'）</span></h2>'
+    +'<table class="list dentry"><tr><th>入口</th><th>'+r.label+'</th><th></th><th>全期間</th></tr>'
+    +rows.map(function(x){return '<tr><td>'+SOURCES[x.k]+'</td><td class="n">'+x.n.toLocaleString()+'</td><td style="width:40%"><span class="dbar1" style="width:'+(x.n/mx*100)+'%"></span></td><td class="n">'+x.t.toLocaleString()+'</td></tr>';}).join("")+'</table>'
+    +'<p class="note">案内のURLやQRコードに、入口ごとの印（?from=…）を付けておくと、ここで数えます。同じ人が開き直しても、ブラウザを閉じるまでは1回です。印のないURLで開いた人は数えません。</p>'
+    +'<details><summary class="note">入口ごとのURL（案内に使う）</summary><table class="list">'
+    +Object.keys(SOURCES).map(function(k){var u=BOARD_URL+"?from="+k;return '<tr><td>'+SOURCES[k]+'</td><td class="note" style="word-break:break-all">'+esc(u)+'</td><td><button class="btn line sm" style="white-space:nowrap" onclick="copyText(\''+u+'\')">コピー</button></td></tr>';}).join("")
+    +'</table><p class="note">自治会ごとの掲示板へ案内するときは、URL の「#」の前に付けます（例：board.html?from=kairan#g-j12）。</p></details></div>';
+  return h;
+}
+function copyText(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("コピーしました");},function(){prompt("コピーしてください",t);});}
 /* 5. 自治会のようす（くわしくは admin-dashboard.html） */
 function dashJichi(o){
   var r=o.range, js=(o.stats||[]).filter(function(x){return /^j\d\d$/.test(x.id);});
