@@ -100,6 +100,21 @@ table.list tr.click{cursor:pointer}table.list tr.click:hover{background:#f7f9fc}
 .evrow .d{min-width:5.2em;font-weight:800;color:var(--navy);font-size:14px;line-height:1.3}.evrow .d span{font-weight:500;font-size:12.5px;color:var(--ink-light)}
 .evrow .b{flex:1;min-width:150px}.evrow .act{display:flex;gap:6px}
 details.past{margin-top:8px}details.past summary{cursor:pointer;font-size:13.5px;color:var(--ink-light);font-weight:700}
+.dtodo{margin:0;padding-left:20px;font-size:14px;line-height:1.7}.dtodo li{margin-bottom:6px}
+.dbar-h{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px}
+.dbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#f1f1f1;margin-top:5px}.dbar span{display:block;height:100%}
+.dleg{margin-top:3px}
+.dh3{font-size:14px;font-weight:800;color:var(--navy);margin:16px 0 6px}
+.dcols{display:flex;gap:10px;align-items:flex-end;height:100px}
+.dcols div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:12px;color:var(--ink-light)}
+.dcols .b{display:block;width:70%;max-width:40px;background:var(--green-deep);border-radius:4px 4px 0 0;min-height:2px}
+.dcols .v{font-weight:800;color:var(--ink)}
+.dtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:6px}
+.dtiles div{background:var(--navy-pale);border-radius:10px;padding:10px 12px}
+.dtiles b{display:block;font-size:24px;font-weight:800;color:var(--navy);font-family:"DM Mono",ui-monospace,monospace}
+.dtiles span{display:block;font-size:12.5px;color:var(--ink-mid)}.dtiles small{display:block;font-size:12px;color:var(--ink-light);margin-top:2px}
+.drank{margin:0;padding-left:22px;font-size:14px}.drank li{padding:3px 0;border-bottom:1px dashed #e3e3e3}
+.drank li{display:list-item}.drank li span{display:inline}.drank li b{float:right;margin-left:10px}
 </style>
 </head>
 <body>
@@ -210,6 +225,7 @@ function viewHome(){
   var tabs=[];
   if(me.isSys){
     var n=APPS.filter(function(a){return a.status==="new";}).length;
+    tabs.push(["dash","ダッシュボード"]);
     tabs.push(["apps","利用申請"+(n?'<span class="cnt">'+n+'</span>':"")]);
     tabs.push(["groups","団体の一覧"]);
   }
@@ -217,7 +233,8 @@ function viewHome(){
   if(!tabs.some(function(t){return t[0]===S.tab;})) S.tab=tabs[0][0];
   var h=tabs.length>1?'<div class="tabs">'+tabs.map(function(t){return '<button class="'+(S.tab===t[0]?"on":"")+'" onclick="setTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join("")+'</div>':"";
   h+=msgHTML();
-  if(S.tab==="apps") h+=viewApps();
+  if(S.tab==="dash") h+=viewDash();
+  else if(S.tab==="apps") h+=viewApps();
   else if(S.tab==="groups") h+=viewGroups();
   else h+=viewGroup(S.tab.slice(2));
   return '<div class="'+(S.busy?"busy":"")+'">'+h+'</div>';
@@ -819,6 +836,165 @@ function removePoster(id,name){
   db.collection("members").doc(id).delete().then(function(){toast("外しました");}).catch(function(e){toast("外せませんでした（"+(e.code||e)+"）");});
 }
 
+/* ══ システム管理者：ダッシュボード ══
+   開いたときに1回だけ読む（「最新にする」で読み直す）。記事は写真を含んで重いので、件数は REST の集計（count・sum）で数える。
+   記事の数え方には、公開手順 7 の索引（posts：status／timestamp 降順、groupId／status／timestamp 降順）を使う。索引がないときは「—」と出す */
+var DASH={data:null,busy:false,at:0,period:"m",err:null};
+function dashRange(p){
+  var d=new Date(), y=d.getFullYear(), m=d.getMonth();
+  if(p==="m") return {from:new Date(y,m,1),to:null,label:(m+1)+"月",mk:"m_"+y+"_"+(m+1)};
+  if(p==="l"){var s=new Date(y,m-1,1);return {from:s,to:new Date(y,m,1),label:(s.getMonth()+1)+"月",mk:"m_"+s.getFullYear()+"_"+(s.getMonth()+1)};}
+  return {from:null,to:null,label:"全期間",mk:"total"};
+}
+function fv(v){return v instanceof Date?{timestampValue:v.toISOString()}:typeof v==="number"?{integerValue:String(v)}:{stringValue:String(v)};}
+function ff(f,op,v){return {fieldFilter:{field:{fieldPath:f},op:op,value:fv(v)}};}
+function timeFilters(r){var a=[];if(r.from) a.push(ff("timestamp","GREATER_THAN_OR_EQUAL",r.from));if(r.to) a.push(ff("timestamp","LESS_THAN",r.to));return a;}
+/* 集計を1つ。agg は {count:{}} か {sum:{field:{fieldPath:"likes"}}}。失敗したら null */
+function fsAgg(col,filters,agg,orderDesc){
+  return auth.currentUser.getIdToken().then(function(tok){
+    var sq={from:[{collectionId:col}]};
+    if(filters.length) sq.where=filters.length>1?{compositeFilter:{op:"AND",filters:filters}}:filters[0];
+    if(orderDesc) sq.orderBy=[{field:{fieldPath:orderDesc},direction:"DESCENDING"}];
+    var a={alias:"n"};for(var k in agg) a[k]=agg[k];
+    return fetch("https://firestore.googleapis.com/v1/projects/"+INFO.projectId+"/databases/(default)/documents:runAggregationQuery",
+      {method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify({structuredAggregationQuery:{structuredQuery:sq,aggregations:[a]}})});
+  }).then(function(r){return r.json().then(function(j){
+    var x=Array.isArray(j)?j[0]:j;
+    if(!r.ok||!x||!x.result){console.warn("集計できませんでした：",(x&&x.error&&x.error.message)||r.status);return null;}
+    var n=x.result.aggregateFields.n;return Number(n.integerValue!=null?n.integerValue:n.doubleValue||0);
+  });}).catch(function(e){console.warn(e);return null;});
+}
+function countPosts(r,gid){
+  var f=[ff("status","EQUAL","published")].concat(timeFilters(r));
+  if(gid) f.unshift(ff("groupId","EQUAL",gid));
+  return fsAgg("posts",f,{count:{}},(r.from||r.to)?"timestamp":null);
+}
+/* たくさんの集計を、8つずつ順に */
+function inBatches(list,fn){
+  var out=[], i=0;
+  function next(){
+    if(i>=list.length) return Promise.resolve(out);
+    var part=list.slice(i,i+8);i+=8;
+    return Promise.all(part.map(fn)).then(function(r){out=out.concat(r);return next();});
+  }
+  return next();
+}
+function loadDash(){
+  if(DASH.busy) return; DASH.busy=true; DASH.err=null; render();
+  var r=dashRange(DASH.period), prev=DASH.period==="m"?dashRange("l"):null, d30={from:new Date(Date.now()-30*864e5),to:null};
+  var active=GROUPS.filter(function(g){return g.cat!=="j"&&g.status==="active";});
+  var mStart=r.from, mEnd=r.to;
+  var tasks={
+    posts:countPosts(r), prev:prev?countPosts(prev):Promise.resolve(null),
+    likes:fsAgg("posts",[],{sum:{field:{fieldPath:"likes"}}}), // 絞り込むと索引が要るので、全部の記事で足す（公開をやめた記事のいいねも入る）
+    per:inBatches(active,function(g){return Promise.all([countPosts(r,g.id),countPosts(d30,g.id)]).then(function(a){return {g:g,n:a[0],n30:a[1]};});}),
+    pending:db.collection("posts").where("status","==","pending").get().then(docs),
+    top:db.collection("posts").orderBy("likes","desc").limit(10).get().then(docs),
+    events:db.collection("events").get().then(docs),
+    stats:db.collection("jichiStats").get().then(docs),
+    site:db.collection("siteStats").doc("global").get().then(function(x){return x.exists?x.data():{};}),
+    msgs:fsAgg("messages",(function(){var a=[];if(mStart) a.push(ff("timestamp","GREATER_THAN_OR_EQUAL",mStart));if(mEnd) a.push(ff("timestamp","LESS_THAN",mEnd));return a;})(),{count:{}},(mStart||mEnd)?"timestamp":null)
+  };
+  var keys=Object.keys(tasks);
+  Promise.all(keys.map(function(k){return tasks[k].catch(function(e){console.warn(k,e);return null;});})).then(function(v){
+    var o={};keys.forEach(function(k,i){o[k]=v[i];});o.range=r;o.prevRange=prev;
+    DASH.data=o;DASH.at=Date.now();DASH.busy=false;render();
+  });
+}
+function dashNum(n){return n==null?'<span title="集計できませんでした（索引がないなど）">—</span>':Number(n).toLocaleString();}
+function dashDays(ts){var t=ts&&ts.toMillis?ts.toMillis():0;return t?Math.floor((Date.now()-t)/864e5):null;}
+function viewDash(){
+  if(!DASH.data&&!DASH.busy&&GROUPS.length) setTimeout(loadDash,0); // 団体の一覧が届いてから数える
+  var o=DASH.data, r=dashRange(DASH.period);
+  var h='<div class="card"><h2>ダッシュボード</h2><div class="filters">'
+    +[["m","今月"],["l","先月"],["all","全期間"]].map(function(x){return '<button class="'+(DASH.period===x[0]?"on":"")+'" onclick="DASH.period=\''+x[0]+'\';DASH.data=null;loadDash()">'+x[1]+'</button>';}).join("")
+    +'<button onclick="loadDash()"'+(DASH.busy?" disabled":"")+'>'+(DASH.busy?"読み込んでいます…":"最新にする")+'</button></div>'
+    +(DASH.at?'<p class="note">'+fmt({toDate:function(){return new Date(DASH.at);}})+' 時点の数です。期間は「'+r.label+'」。いいねの数は、いつも全期間です。</p>':"")+'</div>';
+  h+=dashTodo(o);
+  h+=dashSpread();
+  if(!o) return h+'<div class="card"><p class="empty">読み込んでいます…</p></div>';
+  return h+dashPosting(o)+dashReaction(o)+dashJichi(o);
+}
+/* 1. 今日やること */
+function dashTodo(o){
+  var items=[];
+  var apps=APPS.filter(function(a){return a.status==="new";});
+  if(apps.length){
+    var old=Math.max.apply(null,apps.map(function(a){return dashDays(a.createdAt)||0;}));
+    items.push('<li><b>新しい利用申請が '+apps.length+'件</b>あります（いちばん古い申請は '+old+'日前）。<button class="linkbtn" onclick="setTab(\'apps\')">利用申請を開く</button></li>');
+  }
+  if(o&&o.pending){
+    var by={};o.pending.forEach(function(p){var dd=dashDays(p.updatedAt||p.createdAt);if(dd==null) return;if(!by[p.groupId]||dd>by[p.groupId].d) by[p.groupId]={d:dd,n:0};});
+    o.pending.forEach(function(p){if(by[p.groupId]) by[p.groupId].n++;});
+    Object.keys(by).filter(function(k){return by[k].d>=3;}).forEach(function(k){var g=G(k);
+      items.push('<li><b>'+esc(g?g.name:k)+'</b>：確認待ちの記事が '+by[k].n+'件、いちばん古いものは '+by[k].d+'日前です（担当者の見落としかもしれません）。</li>');});
+  }
+  var one=GROUPS.filter(function(g){return g.cat!=="j"&&g.status==="active"&&MEMBERS.filter(function(m){return m.groupId===g.id&&m.role==="groupAdmin";}).length===1;});
+  if(one.length) items.push('<li>担当者が1人だけの団体が <b>'+one.length+'団体</b>あります。交代のときに困らないよう、2人目をおすすめしてください。<details><summary class="note">団体を見る</summary><p class="note">'+one.map(function(g){return esc(g.name);}).join("、")+'</p></details></li>');
+  var none=GROUPS.filter(function(g){return g.cat!=="j"&&g.status==="active"&&!MEMBERS.some(function(m){return m.groupId===g.id&&m.role==="groupAdmin";});});
+  if(none.length) items.push('<li><b>担当者がいない利用中の団体</b>：'+none.map(function(g){return esc(g.name);}).join("、")+'</li>');
+  if(!items.length) return '<div class="card"><h2>今日やること</h2><p class="note">いま、急いで対応することはありません。</p></div>';
+  return '<div class="card"><h2>今日やること</h2><ul class="dtodo">'+items.join("")+'</ul></div>';
+}
+/* 2. 利用の広がり（団体の数・月ごとの利用開始） */
+function dashSpread(){
+  var h='<div class="card"><h2>利用の広がり</h2>';
+  ["s","c"].forEach(function(c){
+    var l=GROUPS.filter(function(g){return g.cat===c;}), n=function(s){return l.filter(function(g){return g.status===s;}).length;}, t=l.length||1;
+    h+='<div class="dbar-h">'+catBadge(c)+'<span><b>'+n("active")+'</b> / '+l.length+' 団体が利用中</span></div><div class="dbar">'
+      +[["active","#2d8f54"],["suspended","#d98a8a"],["pending","#e0b44a"],["preparing","#dcdcdc"]].map(function(x){var k=n(x[0]);return k?'<span style="width:'+(k/t*100)+'%;background:'+x[1]+'" title="'+STATUS[x[0]]+' '+k+'"></span>':"";}).join("")+'</div>'
+      +'<p class="note dleg">利用中 '+n("active")+'／停止中 '+n("suspended")+'／申請中 '+n("pending")+'／準備中 '+n("preparing")+'</p>';
+  });
+  var d=new Date(), months=[];
+  for(var i=5;i>=0;i--){var x=new Date(d.getFullYear(),d.getMonth()-i,1);months.push({y:x.getFullYear(),m:x.getMonth(),n:0});}
+  GROUPS.forEach(function(g){var t=g.activatedAt&&g.activatedAt.toDate?g.activatedAt.toDate():null;if(!t) return;months.forEach(function(mm){if(t.getFullYear()===mm.y&&t.getMonth()===mm.m) mm.n++;});});
+  var mx=Math.max(1,Math.max.apply(null,months.map(function(mm){return mm.n;})));
+  h+='<h3 class="dh3">月ごとの利用開始（承認した団体の数）</h3><div class="dcols">'+months.map(function(mm){return '<div><span class="v">'+mm.n+'</span><span class="b" style="height:'+(mm.n/mx*60)+'px"></span><span class="l">'+(mm.m+1)+'月</span></div>';}).join("")+'</div>';
+  return h+'</div>';
+}
+/* 3. 発信の様子 */
+function dashPosting(o){
+  var r=o.range, evs=(o.events||[]).filter(function(e){return !/^j\d\d$/.test(e.groupId||"");});
+  var inR=function(rr){var f=rr.from?ymdOf(rr.from):"", t=rr.to?ymdOf(rr.to):"";return evs.filter(function(e){return (!f||e.date>=f)&&(!t||e.date<t);}).length;};
+  var h='<div class="card"><h2>発信の様子<span class="note">（自治会以外の団体）</span></h2><div class="dtiles">'
+    +'<div><b>'+dashNum(o.posts)+'</b><span>公開した記事（'+r.label+'）</span>'+(o.prevRange?'<small>先月 '+dashNum(o.prev)+'</small>':"")+'</div>'
+    +'<div><b>'+inR(r)+'</b><span>予定（'+r.label+'の日付）</span>'+(o.prevRange?'<small>先月 '+inR(o.prevRange)+'</small>':"")+'</div>'
+    +'<div><b>'+((o.per||[]).some(function(x){return x.n==null;})?dashNum(null):(o.per||[]).filter(function(x){return x.n>0;}).length)+'</b><span>記事を出した団体（'+r.label+'）</span></div></div>';
+  var per=(o.per||[]).filter(function(x){return x.n!=null;});
+  var top=per.filter(function(x){return x.n>0;}).sort(function(a,b){return b.n-a.n;}).slice(0,5);
+  h+='<h3 class="dh3">よく発信している団体（'+r.label+'）</h3>'+(!per.length&&(o.per||[]).length?'<p class="note">— 集計できませんでした（索引がないなど）。</p>':top.length?'<ol class="drank">'+top.map(function(x){return '<li><span>'+esc(x.g.name)+'</span><b>'+x.n+'件</b></li>';}).join("")+'</ol>':'<p class="note">この期間に記事を出した団体はありません。</p>');
+  var quiet=(o.per||[]).filter(function(x){return x.n30===0;}), miss=(o.per||[]).filter(function(x){return x.n30==null;}).length;
+  h+='<h3 class="dh3">30日以上、記事を出していない利用中の団体（声かけの候補）</h3>'
+    +(quiet.length?'<p class="note">'+quiet.length+'団体：'+quiet.map(function(x){return esc(x.g.name);}).join("、")+'</p>':miss?"":'<p class="note">ありません。</p>')
+    +(miss?'<p class="note">— '+miss+'団体は集計できませんでした（索引がないなど）。</p>':"");
+  return h+'</div>';
+}
+function ymdOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+/* 4. 住民の反応 */
+function dashReaction(o){
+  var r=o.range, st={};(o.stats||[]).forEach(function(x){st[x.id]=x;});
+  var val=function(x){return x?Number(x[r.mk])||0:0;};
+  var vis=GROUPS.filter(function(g){return g.cat!=="j";}).map(function(g){return {g:g,n:val(st[g.id])};}).filter(function(x){return x.n>0;}).sort(function(a,b){return b.n-a.n;});
+  var sum=vis.reduce(function(a,x){return a+x.n;},0);
+  var top=(o.top||[]).filter(function(p){return p.status==="published"&&p.likes>0;}).slice(0,5);
+  var h='<div class="card"><h2>住民の反応<span class="note">（自治会以外の団体）</span></h2><div class="dtiles">'
+    +'<div><b>'+dashNum(o.likes)+'</b><span>いいねの合計（全期間）</span></div>'
+    +'<div><b>'+sum.toLocaleString()+'</b><span>団体の掲示板の訪問者（'+r.label+'）</span><small>12月28日から数えます</small></div></div>';
+  h+='<h3 class="dh3">いいねの多い記事</h3>'+(top.length?'<ol class="drank">'+top.map(function(p){var g=G(p.groupId);return '<li><span>'+esc((g&&g.name)||p.groupName||"")+'：'+esc(String(p.text||"").slice(0,40))+(String(p.text||"").length>40?"…":"")+'</span><b>'+p.likes+'</b></li>';}).join("")+'</ol>':'<p class="note">まだありません。</p>');
+  h+='<h3 class="dh3">訪問者の多い団体（'+r.label+'）</h3>'+(vis.length?'<ol class="drank">'+vis.slice(0,5).map(function(x){return '<li><span>'+esc(x.g.name)+'</span><b>'+x.n.toLocaleString()+'人</b></li>';}).join("")+'</ol>':'<p class="note">まだ数がありません。</p>');
+  return h+'</div>';
+}
+/* 5. 自治会のようす（くわしくは admin-dashboard.html） */
+function dashJichi(o){
+  var r=o.range, js=(o.stats||[]).filter(function(x){return /^j\d\d$/.test(x.id);});
+  var jv=js.reduce(function(a,x){return a+(Number(x[r.mk])||0);},0), site=o.site||{};
+  return '<div class="card"><h2>自治会のようす</h2><div class="dtiles">'
+    +'<div><b>'+dashNum(o.msgs)+'</b><span>自治会の記事（'+r.label+'）</span></div>'
+    +'<div><b>'+jv.toLocaleString()+'</b><span>自治会の掲示板の訪問者（'+r.label+'）</span></div>'
+    +'<div><b>'+(Number(site[r.mk])||0).toLocaleString()+'</b><span>サイト全体の訪問者（'+r.label+'）</span></div></div>'
+    +'<p class="note">自治会ごとのくわしい数は、<a href="admin-dashboard.html" target="_blank" rel="noopener">自治会ボードの管理ダッシュボード</a>で見られます（別のパスワードが要ります）。</p></div>';
+}
+
 /* ── データの読み込み ── */
 function stopAll(){unsub.forEach(function(f){try{f();}catch(e){}});unsub=[];}
 function listen(q,cb){unsub.push(q.onSnapshot(cb,function(e){console.warn(e);toast("読み込みに失敗しました（"+(e.code||e)+"）");}));}
@@ -842,7 +1018,7 @@ function startData(){
 }
 function onUser(u){
   stopAll(); S={tab:"apps",gfilter:"all",gq:"",openGroup:null,proxy:false,msg:null,busy:false,edit:null,ptype:"notice",img:null,evEdit:null,fresh:false};
-  GROUPS=[];APPS=[];MEMBERS=[];GMEMBERS=[];POSTS=[];EVENTS=[];
+  GROUPS=[];APPS=[];MEMBERS=[];GMEMBERS=[];POSTS=[];EVENTS=[];DASH.data=null;DASH.at=0;
   if(!u){me=null;view="login";render();return;}
   view="loading";render();
   var email=(u.email||"").toLowerCase();
@@ -854,7 +1030,7 @@ function onUser(u){
   Promise.all([p1,p2]).then(function(){
     clearTimeout(guard);
     if(!me.isSys&&!me.members.length){view="none";render();return;}
-    view="home"; if(!me.isSys) S.tab="g:"+me.members[0].groupId;
+    view="home"; S.tab=me.isSys?"dash":"g:"+me.members[0].groupId;
     render(); startData();
   });
 }
