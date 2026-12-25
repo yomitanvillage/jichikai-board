@@ -46,7 +46,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid #b8c8de;border-color:v
 .tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--red);color:#fff;font-size:12px}
 .badge{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:1px 8px;white-space:nowrap}
-.b-pre{background:#eee;color:#555}.b-pend{background:var(--amber-pale);color:var(--amber-deep);border:1px solid #efd9a7}.b-act{background:var(--green-pale);color:var(--green-deep)}
+.b-pre{background:#eee;color:#555}.b-pend{background:var(--amber-pale);color:var(--amber-deep);border:1px solid #efd9a7}.b-act{background:var(--green-pale);color:var(--green-deep)}.b-sus{background:#fdecec;color:#a12a2a;border:1px solid #f3c4c4}
 .b-web{background:var(--navy-pale);color:var(--navy)}.b-paper{background:#f1ece2;color:#6b5a35}
 .b-s{background:#e6f0fa;color:var(--blue-mid)}.b-c{background:#fbf1e1;color:var(--amber-deep)}.b-j{background:var(--green-pale);color:var(--green-deep)}
 .app{border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:10px;background:#fff}
@@ -121,7 +121,7 @@ details.past{margin-top:8px}details.past summary{cursor:pointer;font-size:13.5px
               担当者に「パスワード設定のご案内」メールを送る。担当者はメールのリンクからパスワードを決める。 */
 var CONTACT_NAME="読谷村文化センター", CONTACT_TEL="098-982-9292";
 var CATS={j:"自治会",s:"社会教育団体",c:"文化・サークル"};
-var STATUS={preparing:"準備中",pending:"申請中",active:"利用中"};
+var STATUS={preparing:"準備中",pending:"申請中",active:"利用中",suspended:"停止中"};
 var db=null, auth=null, INFO=null, creatorApp=null;
 var me=null;              // {uid,email,verified,isSys,members:[...]}
 var view="loading";       // loading | login | forgot | sys | group | none
@@ -139,7 +139,7 @@ function validMail(s){return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)&&s.length<=120
 function normTel(s){return s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/[ー－‐−]/g,"-").replace(/\s/g,"");}
 function adminUrl(){return location.origin+location.pathname.replace(/[^\/]*$/,"")+"board-admin.html";}
 function catBadge(c){return '<span class="badge b-'+c+'">'+(CATS[c]||c)+'</span>';}
-function stBadge(s){return '<span class="badge '+({preparing:"b-pre",pending:"b-pend",active:"b-act"}[s]||"b-pre")+'">'+(STATUS[s]||s)+'</span>';}
+function stBadge(s){return '<span class="badge '+({preparing:"b-pre",pending:"b-pend",active:"b-act",suspended:"b-sus"}[s]||"b-pre")+'">'+(STATUS[s]||s)+'</span>';}
 function authErr(e){
   var c=e&&e.code||"";
   if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"||c==="auth/invalid-login-credentials") return "メールアドレスかパスワードが違います。";
@@ -276,13 +276,13 @@ function proxyForm(){
 function viewGroups(){
   var f=S.gfilter, q=S.gq;
   var list=GROUPS.filter(function(g){
-    if(f==="active"||f==="pending"||f==="preparing"){ if(g.status!==f) return false; }
+    if(f==="active"||f==="suspended"||f==="pending"||f==="preparing"){ if(g.status!==f) return false; }
     else if(f!=="all"&&g.cat!==f) return false;
     return !q||g.name.indexOf(q)>=0;
   });
   var cnt=function(s){return GROUPS.filter(function(g){return g.status===s;}).length;};
-  var h='<div class="card"><h2>団体の一覧</h2><p class="note">利用中 '+cnt("active")+'／申請中 '+cnt("pending")+'／準備中 '+cnt("preparing")+'（全'+GROUPS.length+'団体。自治会は、並行期間中は今の自治会ボードで運用）</p>'
-    +'<div class="filters">'+[["all","すべて"],["s","社会教育団体"],["c","文化・サークル"],["j","自治会"],["active","利用中"],["pending","申請中"],["preparing","準備中"]].map(function(x){return '<button class="'+(f===x[0]?"on":"")+'" onclick="S.gfilter=\''+x[0]+'\';S.openGroup=null;render()">'+x[1]+'</button>';}).join("")+'</div>'
+  var h='<div class="card"><h2>団体の一覧</h2><p class="note">利用中 '+cnt("active")+'／停止中 '+cnt("suspended")+'／申請中 '+cnt("pending")+'／準備中 '+cnt("preparing")+'（全'+GROUPS.length+'団体。自治会は、並行期間中は今の自治会ボードで運用）</p>'
+    +'<div class="filters">'+[["all","すべて"],["s","社会教育団体"],["c","文化・サークル"],["j","自治会"],["active","利用中"],["suspended","停止中"],["pending","申請中"],["preparing","準備中"]].map(function(x){return '<button class="'+(f===x[0]?"on":"")+'" onclick="S.gfilter=\''+x[0]+'\';S.openGroup=null;render()">'+x[1]+'</button>';}).join("")+'</div>'
     +'<input type="text" id="gq" placeholder="団体名で絞り込む" value="'+esc(q)+'" oninput="S.gq=this.value;renderKeepFocus(\'gq\')">'
     +'<table class="list" style="margin-top:8px"><tr><th>団体</th><th>分類</th><th>状態</th><th>担当者・投稿者</th></tr>';
   list.forEach(function(g){
@@ -351,7 +351,53 @@ function groupDetail(g,ms){
     }
     h+='<p class="note">担当者は1団体に'+ADMIN_MAX+'人までです。<b>交代</b>のときは、新しい担当者を追加してから（または投稿者を「担当者にする」を押してから）、前の担当者を「外す」か「投稿者にする」を押してください。担当者が1人のときは、外せません。<br>団体から電話を受けたら、申請書の代表者に確かめてから操作してください。</p>';
   }
+  h+=statusControls(g,ms);
   return h+'</div>';
+}
+/* システム管理者：団体の利用を止める・再開する・準備中に戻す
+   停止：記事・予定・メンバーは残したまま、住民の画面から隠す（団体は管理画面に入れるが、投稿はできない）。「利用を再開する」で元どおり
+   準備中に戻す：メンバーを外し、申請の記録を履歴へ移す。記事・予定は住民から隠して残す（もう一度承認されるとまた出る） */
+function statusControls(g,ms){
+  if(g.status!=="active"&&g.status!=="suspended") return "";
+  var h='<h2 style="margin-top:16px;font-size:15px">利用の状態</h2><div class="btns">';
+  if(g.status==="active") h+='<button class="btn line sm" onclick="suspendGroup(\''+g.id+'\')">利用を停止する</button>';
+  else h+='<button class="btn sm" onclick="resumeGroup(\''+g.id+'\')">利用を再開する</button>';
+  h+='<button class="btn ng sm" onclick="resetGroup(\''+g.id+'\')">準備中に戻す</button></div>'
+    +'<p class="note"><b>停止</b>：記事・予定・メンバーはそのまま残し、住民の画面からは隠します（掲示板には「お休み中」と出ます）。団体は管理画面に入れますが、投稿はできません。「利用を再開する」で元にもどります。<br>'
+    +'<b>準備中に戻す</b>：担当者と投稿者（いま '+ms.length+'人）を外し、管理画面に入れなくします。記事と予定は住民から隠して残し、もう一度申請して承認されると、また表示されます。</p>';
+  return h;
+}
+function suspendGroup(gid){
+  var g=G(gid); if(!g) return;
+  if(!confirm("「"+g.name+"」の利用を停止します。\n\n住民の画面から、この団体の記事と予定が見えなくなります（消えはしません）。\n団体の担当者は、投稿できなくなります。\n\nよろしいですか？")) return;
+  db.collection("groups").doc(gid).update({status:"suspended",suspendedAt:firebase.firestore.FieldValue.serverTimestamp(),suspendedBy:me.email})
+    .then(function(){toast("「"+g.name+"」の利用を停止しました");}).catch(function(e){toast("できませんでした（"+(e.code||e)+"）");});
+}
+function resumeGroup(gid){
+  var g=G(gid); if(!g) return;
+  if(!confirm("「"+g.name+"」の利用を再開します。\n\n住民の画面に、この団体の記事と予定がまた表示されます。よろしいですか？")) return;
+  db.collection("groups").doc(gid).update({status:"active",resumedAt:firebase.firestore.FieldValue.serverTimestamp(),resumedBy:me.email})
+    .then(function(){toast("「"+g.name+"」の利用を再開しました");}).catch(function(e){toast("できませんでした（"+(e.code||e)+"）");});
+}
+function resetGroup(gid){
+  var g=G(gid); if(!g) return;
+  var ms=MEMBERS.filter(function(m){return m.groupId===gid;});
+  if(!confirm("「"+g.name+"」を準備中に戻します。\n\n・担当者と投稿者（"+ms.length+"人）を外します。管理画面に入れなくなります。\n・記事と予定は住民の画面から隠して残します。\n・団体は、申請ページからもう一度申請できるようになります。\n\nよろしいですか？")) return;
+  S.busy=true;render();
+  var now=firebase.firestore.FieldValue.serverTimestamp();
+  db.collection("applications").doc(gid).get().then(function(ad){
+    var b=db.batch();
+    if(ad.exists){
+      var copy=Object.assign({},ad.data());
+      copy.status="reset";copy.resetAt=now;copy.resetBy=me.email;
+      b.set(db.collection("applicationsLog").doc(),copy);
+      b.delete(db.collection("applications").doc(gid));
+    }
+    ms.forEach(function(m){b.delete(db.collection("members").doc(m.id));});
+    b.update(db.collection("groups").doc(gid),{status:"preparing",resetAt:now,resetBy:me.email});
+    return b.commit();
+  }).then(function(){S.busy=false;S.openGroup=null;setMsg("ok","「"+esc(g.name)+"」を準備中に戻しました。メンバー "+ms.length+"人を外しました。");render();window.scrollTo(0,0);})
+   .catch(function(e){S.busy=false;setMsg("err","準備中に戻せませんでした（"+esc(e.code||e)+"）。");render();window.scrollTo(0,0);});
 }
 function memberById(id){for(var i=0;i<MEMBERS.length;i++) if(MEMBERS[i].id===id) return MEMBERS[i];return null;}
 function adminCount(gid){return MEMBERS.filter(function(m){return m.groupId===gid&&m.role==="groupAdmin";}).length;}
@@ -413,6 +459,8 @@ function viewGroup(gid){
   var h='<div class="card"><h2>'+esc(g.name)+(g.cat?catBadge(g.cat):"")+(g.status?stBadge(g.status):"")+'</h2>'
     +'<p class="note">あなたの役割：<b>'+(isAdmin?"担当者（団体管理者）":"投稿者")+'</b>　'
     +(isAdmin?"記事を公開したり、投稿者から届いた記事を確認したり、予定を登録したりできます。":"記事を書いて、担当者に確認を依頼できます。担当者が確認すると、住民の画面に公開されます。")+'</p></div>';
+  if(g.status==="suspended") return h+'<div class="card"><div class="msg err" style="margin:0">この団体の掲示板は、いま<b>利用を停止</b>しています。住民の画面には表示されず、記事や予定を投稿することもできません。<br>再開については、'+CONTACT_NAME+'（'+CONTACT_TEL+'）へお問い合わせください。</div></div>';
+  if(g.status&&g.status!=="active") return h+'<div class="card"><p class="note">この団体の掲示板は、まだ利用が始まっていません。</p></div>';
   h+=composeCard(gid,isAdmin);
   if(isAdmin) h+=pendingCard(gid);
   h+=postsCard(gid,isAdmin);

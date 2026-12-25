@@ -153,11 +153,11 @@ function viewInput(){
       var list=GROUPS.filter(function(g){return g.cat===cat&&g.sub===sb;});
       if(!list.length) return;
       opts+='<optgroup label="'+esc(sb)+'">'+list.map(function(g){
-        var dis=g.status!=="preparing", note=g.status==="pending"?"（申請中）":g.status==="active"?"（利用中）":"";
+        var dis=g.status!=="preparing", note=g.status==="pending"?"（申請中）":g.status==="active"?"（利用中）":g.status==="suspended"?"（停止中）":"";
         return '<option value="'+esc(g.id)+'"'+(g.id===F.groupId?" selected":"")+(dis?" disabled":"")+'>'+(g.no?g.no+". ":"")+esc(g.name)+note+'</option>';}).join("")+'</optgroup>';
     });
     h+='<label class="f" for="groupId">団体名<span class="req">必須</span></label><select id="groupId" data-f="groupId"'+inCls("groupId")+' onchange="F.groupId=this.value">'+opts+'</select>'+fieldErr("groupId")
-      +'<div class="help">「申請中」「利用中」の団体は選べません。一覧にない団体は、'+CONTACT_NAME+'へご相談ください。自治会は申請の必要はありません。</div>';
+      +'<div class="help">「申請中」「利用中」「停止中」の団体は選べません。一覧にない団体は、'+CONTACT_NAME+'へご相談ください。自治会は申請の必要はありません。</div>';
   } else if(errs.groupId){ h+=fieldErr("groupId"); }
   h+='<label class="f" for="activity">主な活動<span class="opt">任意</span></label><textarea id="activity" data-f="activity"'+inCls("activity")+' placeholder="例：毎週木曜 19時〜 文化センターで練習">'+esc(F.activity)+'</textarea>'+fieldErr("activity")+'</section>';
 

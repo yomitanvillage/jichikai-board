@@ -572,7 +572,7 @@ function groupRow(g,all){
   var n=all.filter(function(p){return p.g===g.id;}), fav=S.favs.indexOf(g.id)>=0, d=g.cat==="j"&&S.jsort==="distance"?distOf(g):null;
   return '<div class="grow c-'+g.cat+'"><span class="bar"></span>'
     +btn("info","board",g.id,'<span class="nm">'+(g.no?'<span class="note">'+esc(g.no)+'. </span>':"")+esc(g.name)+'</span><span class="sm">'
-      +(!isActive(g)?'<span class="badge prep">準備中</span>':n.length?"最新 "+fmtPost(n[0].date):"新しい記事はありません")+(d!=null?"　約"+(d<1?Math.round(d*1000)+"m":d.toFixed(1)+"km"):"")+'</span>')
+      +(!isActive(g)?'<span class="badge prep">'+(g.status==="suspended"?"お休み中":"準備中")+'</span>':n.length?"最新 "+fmtPost(n[0].date):"新しい記事はありません")+(d!=null?"　約"+(d<1?Math.round(d*1000)+"m":d.toFixed(1)+"km"):"")+'</span>')
     +favBtn(g,22,fav)+'</div>';
 }
 function favBtn(g,s,fav){return btn("star"+(fav?" on":""),"fav",g.id,icn(P.star,s),' aria-pressed="'+fav+'" aria-label="'+esc(g.name)+'をお気に入りに'+(fav?"登録済み":"登録")+'"');}
@@ -631,6 +631,7 @@ function viewBoard(){
       +[["hp","ホームページ"],["instagram","Instagram"],["youtube","YouTube"]].map(function(x){return j[x[0]]?'<a href="'+esc(j[x[0]])+'" target="_blank" rel="noopener">'+icn(P.link,14,true)+' '+x[1]+'</a>':"";}).join("")+'</div>':"")
     +'<div class="urlrow"><span>このボードのURL</span><code>'+esc(boardURL(g.id))+'</code>'+btn("","copy",g.id,"コピー")+'</div>'
     +(rel.length?'<div class="related"><span class="lbl">'+(g.cat==="j"?"この地域の団体：":FED[g.id]?"加盟団体：":"関連：")+'</span>'+rel.map(function(r){return btn("chip sm c-"+r.cat,"board",r.id,'<span class="dot"></span>'+esc(r.name));}).join("")+'</div>':"")+'</div>';
+  if(g.status==="suspended") return h+'<div class="prepbox">'+icn(P.info,26,true)+'<div class="big">この掲示板は、ただいまお休み中です</div><p>'+esc(g.name)+'のお知らせや予定は、再開するとここに表示されます。</p></div>';
   if(!isActive(g)) return h+'<div class="prepbox">'+icn(P.info,26,true)+'<div class="big">この掲示板は準備中です</div><p>'+esc(g.name)+'のお知らせや予定は、利用が始まるとここに表示されます。<br>星を押しておくと、始まったときにお気に入りに並びます。</p></div>';
   var tabs=[["posts","お知らせ"],["cal","カレンダー"]];if(g.cat==="j") tabs.push(["cond","おくやみ"]);
   h+='<div class="btabs c-'+g.cat+'">'+tabs.map(function(t){return btn(S.btab===t[0]?"on":"","btab",t[0],t[1]);}).join("")+'</div>';
