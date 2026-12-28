@@ -74,6 +74,19 @@ table.list tr.click{cursor:pointer}table.list tr.click:hover{background:#f7f9fc}
 .msg.err{background:var(--red-pale);color:#8a1c28;border:1.5px solid #f0b4ba;font-weight:700}
 .msg.ok{background:var(--green-pale);color:var(--green-deep);border:1.5px solid #b9dcc6;font-weight:700}
 .msg.info{background:var(--navy-pale);color:var(--navy)}
+.an{border:1.5px solid #e2c36b;background:#fff9e6;border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+.an .an-h{font-size:12px;font-weight:800;color:#8a6400;margin-bottom:2px}
+.an .an-t{font-weight:800;font-size:15.5px;color:var(--ink)}
+.an .an-b{white-space:pre-wrap;font-size:14px;line-height:1.7;margin-top:4px;overflow-wrap:anywhere}
+.an .an-f{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--ink-mid)}
+details.an-seen{margin-bottom:12px;font-size:13px;color:var(--ink-mid)}
+details.an-seen>summary{cursor:pointer}
+.an-row{border-top:1px solid #edf0f4;padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.an-row:first-of-type{border-top:0}
+.an-row .grow{flex:1;min-width:0}
+.an-ids{max-height:240px;overflow:auto;border:1.5px solid #c8d1dc;border-radius:10px;padding:6px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(11em,1fr));gap:2px 10px}
+.an-ids label{font-size:13.5px;display:flex;gap:6px;align-items:center}
+.an-ids h3{grid-column:1/-1;font-size:12px;margin:6px 0 2px;color:var(--ink-mid)}
 .two{display:grid;grid-template-columns:1fr;gap:0 12px}
 @media(min-width:600px){.two{grid-template-columns:1fr 1fr}}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:92vw;text-align:center}
@@ -146,7 +159,7 @@ var db=null, auth=null, INFO=null, creatorApp=null;
 var me=null;              // {uid,email,verified,isSys,members:[...]}
 var view="loading";       // loading | login | forgot | sys | group | none
 var S={tab:"apps",gfilter:"all",gq:"",openGroup:null,proxy:false,msg:null,busy:false,edit:null,ptype:"notice",img:null,evEdit:null,fresh:false};
-var GROUPS=[], APPS=[], MEMBERS=[], GMEMBERS=[], POSTS=[], EVENTS=[];
+var GROUPS=[], APPS=[], MEMBERS=[], GMEMBERS=[], POSTS=[], EVENTS=[], NOTICES=[];
 var unsub=[];
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -239,6 +252,7 @@ function viewHome(){
   if(!tabs.some(function(t){return t[0]===S.tab;})) S.tab=tabs[0][0];
   var h=tabs.length>1?'<div class="tabs">'+tabs.map(function(t){return '<button class="'+(S.tab===t[0]?"on":"")+'" onclick="setTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join("")+'</div>':"";
   h+=msgHTML();
+  h+=noticeBox();
   if(S.tab==="dash") h+=viewDash();
   else if(S.tab==="apps") h+=viewApps();
   else if(S.tab==="groups") h+=viewGroups();
@@ -987,6 +1001,7 @@ function viewDash(){
     +'<button onclick="loadDash()"'+(DASH.busy?" disabled":"")+'>'+(DASH.busy?"読み込んでいます…":"最新にする")+'</button></div>'
     +(DASH.at?'<p class="note">'+fmt({toDate:function(){return new Date(DASH.at);}})+' 時点の数です。期間は「'+r.label+'」。いいねの数は、いつも全期間です。</p>':"")+'</div>';
   h+=dashTodo(o);
+  h+=noticeAdminCard();
   h+=dashSpread();
   if(!o) return h+'<div class="card"><p class="empty">読み込んでいます…</p></div>';
   return h+dashPosting(o)+dashReaction(o)+dashEntry(o)+dashJichi(o);
@@ -1087,12 +1102,89 @@ function dashJichi(o){
     +'<p class="note">自治会ごとのくわしい数は、<a href="admin-dashboard.html" target="_blank" rel="noopener">自治会ボードの管理ダッシュボード</a>で見られます（別のパスワードが要ります）。</p></div>';
 }
 
+/* ── 運営からのお知らせ（adminNotices）── */
+var AN_TARGET={all:"全員",jichi:"自治会すべて",group:"団体すべて",ids:"選んだ自治会・団体"};
+function anSeen(){try{return JSON.parse(localStorage.getItem("an_seen")||"[]");}catch(e){return [];}}
+function anMark(id){var a=anSeen();if(a.indexOf(id)<0){a.push(id);try{localStorage.setItem("an_seen",JSON.stringify(a.slice(-200)));}catch(e){}}render();}
+function anFor(n,gids){ // この人の団体あてか（団体の管理画面は、自治会以外の団体）
+  if(n.target==="all"||n.target==="group") return true;
+  if(n.target==="ids") return (n.ids||[]).some(function(id){return gids.indexOf(id)>=0;});
+  return false;
+}
+function anCard(n,seenBtn){
+  return '<div class="an"><div class="an-h">運営からのお知らせ</div><div class="an-t">'+esc(n.title)+'</div>'
+    +(n.body?'<div class="an-b">'+esc(n.body)+'</div>':"")
+    +'<div class="an-f"><span>'+(n.createdAt?fmt(n.createdAt).split(" ")[0]:"")+'</span>'
+    +(seenBtn?'<button class="btn line sm" onclick="anMark(\''+esc(n.id)+'\')">確認しました</button>':"")+'</div></div>';
+}
+function noticeBox(){ // 団体のタブを開いているときに、その人あてのお知らせを上に出す
+  if(!S.tab||S.tab.slice(0,2)!=="g:") return "";
+  var gids=me.members.map(function(m){return m.groupId;}), t=today(), seen=anSeen();
+  var list=NOTICES.filter(function(n){return n.until>=t&&anFor(n,gids);}).sort(function(a,b){return tms(b.createdAt)-tms(a.createdAt);});
+  var fresh=list.filter(function(n){return seen.indexOf(n.id)<0;}), old=list.filter(function(n){return seen.indexOf(n.id)>=0;});
+  var h=fresh.map(function(n){return anCard(n,true);}).join("");
+  if(old.length) h+='<details class="an-seen"><summary>運営からのお知らせ（確認済み '+old.length+'件）</summary>'+old.map(function(n){return anCard(n,false);}).join("")+'</details>';
+  return h;
+}
+function anDefaultUntil(){var d=new Date();d.setDate(d.getDate()+30);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function anName(id){var g=G(id);return g?g.name:id;}
+function noticeAdminCard(){
+  var e=S.anEdit?NOTICES.filter(function(n){return n.id===S.anEdit;})[0]:null;
+  if(S.anTarget==null) S.anTarget=e?e.target:"all";
+  var ids=S.anIds||(e?e.ids||[]:[]);
+  var h='<div class="card"><h2>運営からのお知らせ</h2><p class="note">自治会と団体の管理画面のいちばん上に表示されます（住民の画面には出ません）。新しい機能の案内などに使ってください。掲載期限を過ぎると表示されなくなります。</p>'
+    +'<label class="f" for="anTitle">見出し（60文字まで）</label><input type="text" id="anTitle" maxlength="60" placeholder="例：予定に「くわしい案内」を付けられるようになりました" value="'+esc(e?e.title:"")+'">'
+    +'<label class="f" for="anBody">本文（1000文字まで・任意）</label><textarea id="anBody" maxlength="1000" style="min-height:110px" placeholder="例：予定を追加するときに「くわしい案内（任意）」を開くと、当日の流れや式次第、参加費などを書けます。">'+esc(e?e.body:"")+'</textarea>'
+    +'<label class="f" for="anTarget">あて先</label><select id="anTarget" onchange="S.anTarget=this.value;S.anIds=anReadIds();render()">'
+    +Object.keys(AN_TARGET).map(function(k){return '<option value="'+k+'"'+(S.anTarget===k?" selected":"")+'>'+AN_TARGET[k]+'</option>';}).join("")+'</select>';
+  if(S.anTarget==="ids"){
+    var act=GROUPS.filter(function(g){return g.cat==="j"||g.status==="active";});
+    h+='<div class="an-ids" id="anIds">'+[["j","自治会"],["s","社会教育団体"],["c","文化・サークル"]].map(function(c){
+      var gs=act.filter(function(g){return g.cat===c[0];}); if(!gs.length) return "";
+      return '<h3>'+c[1]+'</h3>'+gs.map(function(g){return '<label><input type="checkbox" id="anId_'+esc(g.id)+'" value="'+esc(g.id)+'"'+(ids.indexOf(g.id)>=0?" checked":"")+'>'+esc(g.name)+'</label>';}).join("");
+    }).join("")+'</div><p class="note">団体は「利用中」のものだけ並べています。</p>';
+  }
+  h+='<label class="f" for="anUntil">掲載期限（この日まで表示）</label><input type="date" id="anUntil" style="max-width:12em" value="'+esc(e?e.until:anDefaultUntil())+'">'
+    +'<div class="acts" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ok" onclick="saveNotice()">'+(e?"保存する":"載せる")+'</button>'
+    +(e?'<button class="btn line" onclick="anCancel()">直すのをやめる</button>':"")+'</div>';
+  var t=today(), list=NOTICES.slice().sort(function(a,b){return tms(b.createdAt)-tms(a.createdAt);});
+  h+='<h2 style="margin-top:18px;font-size:15px">載せたお知らせ（'+list.length+'件）</h2>';
+  if(!list.length) h+='<p class="empty">まだありません。</p>';
+  list.forEach(function(n){
+    var who=n.target==="ids"?(n.ids||[]).map(anName).join("、"):AN_TARGET[n.target];
+    h+='<div class="an-row"><div class="grow"><b>'+esc(n.title)+'</b>'+(n.until<t?' <span class="badge b-pre">期限切れ</span>':' <span class="badge b-act">表示中</span>')
+      +'<div class="note" style="margin:2px 0 0">あて先：'+esc(who)+'　期限：'+esc(n.until.replace(/-/g,"/"))+'まで</div></div>'
+      +'<button class="btn line sm" onclick="anEdit(\''+esc(n.id)+'\')">直す</button><button class="btn ng sm" onclick="deleteNotice(\''+esc(n.id)+'\')">削除</button></div>';
+  });
+  return h+'</div>';
+}
+function anReadIds(){var box=document.getElementById("anIds");if(!box) return S.anIds||[];return Array.prototype.filter.call(box.querySelectorAll("input[type=checkbox]"),function(c){return c.checked;}).map(function(c){return c.value;});}
+function anCancel(){S.anEdit=null;S.anTarget=null;S.anIds=null;S.fresh=true;render();}
+function anEdit(id){S.anEdit=id;S.anTarget=null;S.anIds=null;S.fresh=true;render();var el=document.getElementById("anTitle");if(el) el.scrollIntoView({block:"center"});}
+function saveNotice(){
+  var title=val("anTitle"), body=(document.getElementById("anBody").value||"").trim(), target=val("anTarget"), until=val("anUntil"), ids=target==="ids"?anReadIds():[];
+  if(!title){toast("見出しを入力してください");return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(until)){toast("掲載期限を選んでください");return;}
+  if(until<today()){toast("掲載期限は今日以降にしてください");return;}
+  if(target==="ids"&&!ids.length){toast("あて先の自治会・団体を選んでください");return;}
+  var now=firebase.firestore.FieldValue.serverTimestamp(), d={title:title,body:body,target:target,ids:ids,until:until,updatedAt:now}, editing=!!S.anEdit;
+  var p=editing?db.collection("adminNotices").doc(S.anEdit).update(d):db.collection("adminNotices").add(Object.assign(d,{createdAt:now}));
+  p.then(function(){anCancel();toast(editing?"お知らせを直しました":"お知らせを載せました");}).catch(function(e){toast("保存できませんでした（"+(e.code||e)+"）");});
+}
+function deleteNotice(id){
+  var n=NOTICES.filter(function(x){return x.id===id;})[0]; if(!n) return;
+  if(!confirm("お知らせ「"+n.title+"」を削除します。よろしいですか？")) return;
+  db.collection("adminNotices").doc(id).delete().then(function(){if(S.anEdit===id) anCancel();toast("お知らせを削除しました");}).catch(function(e){toast("削除できませんでした（"+(e.code||e)+"）");});
+}
+
 /* ── データの読み込み ── */
 function stopAll(){unsub.forEach(function(f){try{f();}catch(e){}});unsub=[];}
 function listen(q,cb){unsub.push(q.onSnapshot(cb,function(e){console.warn(e);toast("読み込みに失敗しました（"+(e.code||e)+"）");}));}
 function docs(snap){return snap.docs.map(function(d){var x=d.data();x.id=d.id;return x;}).filter(function(x){return !/['"<>&\\]/.test(x.id);});} // 記号入りのIDは画面に埋め込むと危ないので扱わない
 function startData(){
   listen(db.collection("groups"),function(s){GROUPS=docs(s).sort(function(a,b){return (a.order||0)-(b.order||0);});render();});
+  // 運営からのお知らせ：システム管理者は全部（期限切れも）、団体の人は期限内だけ
+  listen(me.isSys?db.collection("adminNotices"):db.collection("adminNotices").where("until",">=",today()),function(s){NOTICES=docs(s);render();});
   if(me.isSys){
     listen(db.collection("applications"),function(s){APPS=docs(s);render();});
     listen(db.collection("members"),function(s){MEMBERS=docs(s);render();});
@@ -1110,7 +1202,7 @@ function startData(){
 }
 function onUser(u){
   stopAll(); S={tab:"apps",gfilter:"all",gq:"",openGroup:null,proxy:false,msg:null,busy:false,edit:null,ptype:"notice",img:null,evEdit:null,fresh:false};
-  GROUPS=[];APPS=[];MEMBERS=[];GMEMBERS=[];POSTS=[];EVENTS=[];DASH.data=null;DASH.at=0;
+  GROUPS=[];APPS=[];MEMBERS=[];GMEMBERS=[];POSTS=[];EVENTS=[];NOTICES=[];DASH.data=null;DASH.at=0;
   if(!u){me=null;view="login";render();return;}
   view="loading";render();
   var email=(u.email||"").toLowerCase();

@@ -91,6 +91,14 @@ body { font-family: "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sa
 /* ── 管理画面 ── */
 .admin-screen { display: none; }
 .admin-screen.show { display: block; }
+.an { border: 1.5px solid #e2c36b; background: #fff9e6; border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 12px; }
+.an-h { font-size: 12px; font-weight: 800; color: #8a6400; margin-bottom: 2px; }
+.an-t { font-weight: 800; font-size: 15px; color: var(--ink); }
+.an-b { white-space: pre-wrap; font-size: 14px; line-height: 1.7; margin-top: 4px; overflow-wrap: anywhere; }
+.an-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--ink-mid); }
+.an-ok { background: var(--surface); border: 1.5px solid var(--navy); color: var(--navy); border-radius: 8px; font-family: inherit; font-weight: 700; font-size: 13px; padding: 5px 12px; cursor: pointer; }
+details.an-seen { margin-bottom: 12px; font-size: 13px; color: var(--ink-mid); }
+details.an-seen > summary { cursor: pointer; }
 .admin-header-bar { background: var(--surface); border-radius: var(--radius-md); border: 1.5px solid var(--border); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .admin-jichi-name { font-size: 16px; font-weight: 800; color: var(--navy); font-family: "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif; }
 .admin-jichi-sub { font-size: 11px; color: var(--ink-light); margin-top: 2px; }
@@ -453,6 +461,7 @@ details.ev-res[open] > summary { border-bottom: 1px solid #edf0f4; margin-bottom
         <button class="logout-btn" onclick="doLogout()">ログアウト</button>
       </div>
     </div>
+    <div id="admin-notices"></div>
 
     <!-- 管理者画面：ボードタブ -->
     <div class="board-tabs">
@@ -741,6 +750,7 @@ function doLogin(){
       subscribeAdminMsgs();
       subscribeCondolenceAdmin();
       subscribeAdminEvents();
+      subscribeAdminNotices();
     } else {
       showErr("パスワードが正しくありません");
       document.getElementById("login-pw").value = "";
@@ -760,6 +770,8 @@ function doLogout(){
   if(unsubscribeMsgs){ unsubscribeMsgs(); unsubscribeMsgs=null; }
   if(unsubscribeCondolences){ unsubscribeCondolences(); unsubscribeCondolences=null; }
   if(unsubscribeEvents){ unsubscribeEvents(); unsubscribeEvents=null; }
+  if(unsubscribeNotices){ unsubscribeNotices(); unsubscribeNotices=null; }
+  adminNotices=[]; renderAdminNotices();
   eventStore={}; ADM_CAL.state.view="list"; ADM_CAL.state.day=null;
   cancelAdminEventEdit();
   loggedInJid=null;
@@ -1304,6 +1316,35 @@ function readEvResume(){
   return {data:any?d:null};
 }
 drawResForm(null,false);
+
+/* ── 運営からのお知らせ（adminNotices。地域ボードの管理画面のダッシュボードから、システム管理者が載せる）── */
+var unsubscribeNotices=null, adminNotices=[];
+function anToday(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function anSeen(){ try{ return JSON.parse(localStorage.getItem("an_seen")||"[]"); }catch(e){ return []; } }
+function anMark(id){ var a=anSeen(); if(a.indexOf(id)<0){ a.push(id); try{ localStorage.setItem("an_seen",JSON.stringify(a.slice(-200))); }catch(e){} } renderAdminNotices(); }
+function subscribeAdminNotices(){
+  if(!firebaseOk) return;
+  unsubscribeNotices=db.collection("adminNotices").where("until",">=",anToday()).onSnapshot(function(snap){
+    adminNotices=snap.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }).filter(function(n){
+      return !/['"<>&\\]/.test(n.id) && (n.target==="all"||n.target==="jichi"||(n.target==="ids"&&(n.ids||[]).indexOf(loggedInJid)>=0));
+    }).sort(function(a,b){ return (b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():0)-(a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():0); });
+    renderAdminNotices();
+  },function(err){ console.error(err); });
+}
+function anCard(n,btn){
+  var d=n.createdAt&&n.createdAt.toDate?n.createdAt.toDate():null;
+  return '<div class="an"><div class="an-h">運営からのお知らせ</div><div class="an-t">'+esc(n.title)+'</div>'
+    +(n.body?'<div class="an-b">'+esc(n.body)+'</div>':"")
+    +'<div class="an-f"><span>'+(d?(d.getMonth()+1)+"/"+d.getDate():"")+'</span>'
+    +(btn?'<button class="an-ok" data-id="'+n.id+'" onclick="anMark(this.dataset.id)">確認しました</button>':"")+'</div></div>';
+}
+function renderAdminNotices(){
+  var box=document.getElementById("admin-notices"); if(!box) return;
+  var seen=anSeen(), fresh=adminNotices.filter(function(n){ return seen.indexOf(n.id)<0; }), old=adminNotices.filter(function(n){ return seen.indexOf(n.id)>=0; });
+  var h=fresh.map(function(n){ return anCard(n,true); }).join("");
+  if(old.length) h+='<details class="an-seen"><summary>運営からのお知らせ（確認済み '+old.length+'件）</summary>'+old.map(function(n){ return anCard(n,false); }).join("")+'</details>';
+  box.innerHTML=h;
+}
 
 function switchAdminTab(tab){
   var noticePanel=document.getElementById("adminpanel-notice");
