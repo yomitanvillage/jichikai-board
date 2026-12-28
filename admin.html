@@ -257,6 +257,15 @@ body { font-family: "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sa
 .ev-place { font-size: 13px; color: var(--ink-mid); margin-top: 2px; word-break: break-word; }
 .ev-badge { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 2px 8px; margin-top: 6px; background: #e6edf7; color: var(--navy); }
 .ev-badge.local { background: #eeeeea; color: #5a5a56; }
+.ev-badge.res { background: #e3f1e8; color: #1f6b3a; margin-left: 4px; }
+details.ev-res { margin: 0 0 14px; border: 1.5px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: 0 12px; }
+details.ev-res > summary { cursor: pointer; font-weight: 800; font-size: 14px; padding: 10px 0; color: var(--navy); }
+details.ev-res[open] > summary { border-bottom: 1px solid #edf0f4; margin-bottom: 8px; }
+.ev-res-note { font-size: 12px; color: var(--ink-mid); line-height: 1.6; margin: 4px 0 10px; }
+.ev-res .form-group { margin-bottom: 12px; }
+.ev-res textarea.form-input { min-height: 64px; resize: vertical; line-height: 1.6; }
+.ev-prow { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; margin-top: 6px; }
+.ev-addrow { background: none; border: none; color: var(--navy-mid); font-family: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px 0 0; }
 .ev-past { margin-top: 16px; }
 .ev-past summary { cursor: pointer; font-size: 13px; color: var(--ink-mid); font-weight: 700; margin-bottom: 8px; }
 
@@ -569,6 +578,7 @@ body { font-family: "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sa
           <datalist id="ev-place-list"></datalist>
         </div>
         <label class="ev-share"><input type="checkbox" id="ev-share" checked>村全体のカレンダーにも載せる</label>
+        <div id="ev-res-box"></div>
         <div class="post-footer">
           <span></span>
           <div class="post-footer-actions">
@@ -1121,7 +1131,7 @@ function evCard(x,past){
     +'<div class="ev-date">'+evFmtDay(x.date)+(x.time?'<span>'+esc(x.time)+'</span>':"")+'</div>'
     +'<div class="ev-body"><div class="ev-title">'+esc(x.title)+'</div>'
     +(x.place?'<div class="ev-place">'+esc(x.place)+'</div>':"")
-    +'<span class="ev-badge'+(x.share?"":" local")+'">'+(x.share?"村全体にも掲載":"自治会の中だけ")+'</span></div>'
+    +'<span class="ev-badge'+(x.share?"":" local")+'">'+(x.share?"村全体にも掲載":"自治会の中だけ")+'</span>'+(x.hasResume?'<span class="ev-badge res">案内あり</span>':"")+'</div>'
     +'<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">'
     +'<button class="edit-btn" data-id="'+x.id+'" onclick="editAdminEvent(this.dataset.id)" title="直す"><svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" style="display:block"><path d="M13.586 3.586a2 2 0 1 1 2.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/></svg></button>'
     +'<button class="edit-btn" data-id="'+x.id+'" onclick="dupAdminEvent(this.dataset.id)" title="複製（日付を選んで写す）"><svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" style="display:block"><path d="M7 9a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2V5h8a2 2 0 0 0-2-2H5z"/></svg></button>'
@@ -1158,6 +1168,8 @@ function setEventForm(x,mode){ // mode: "edit"=直す ／ "dup"=複製（日付�
   document.getElementById("ev-save-btn").textContent=mode==="edit"?"保存する":"追加する";
   var cb=document.getElementById("ev-cancel-btn"); cb.style.display=x?"":"none"; cb.textContent=mode==="dup"?"複製をやめる":"直すのをやめる";
   document.getElementById("ev-form-title").lastChild.textContent=mode==="edit"?"予定を直す":mode==="dup"?"予定を複製する（日付を選んでください）":"予定を追加する";
+  evResFor=x?x.id:null; evResLoading=false; drawResForm(null,false);
+  if(x&&x.hasResume) loadEvResume(x.id);
 }
 function editAdminEvent(id){
   var x=eventStore[id]; if(!x) return;
@@ -1180,15 +1192,23 @@ function saveAdminEvent(){
   var tm=EvCal.readTime("ev-time"); if(tm.error){ showToast(tm.error, false); return; }
   var x={title:evVal("ev-title"),date:evVal("ev-date"),time:tm.time,place:evVal("ev-place"),share:document.getElementById("ev-share").checked};
   if(!x.title||!/^\d{4}-\d{2}-\d{2}$/.test(x.date)){ showToast("予定の名前と日付を入力してください", false); return; }
+  if(evResLoading){ showToast("くわしい案内を読み込んでいます。少し待ってから保存してください", false); return; }
+  var rr=readEvResume(); if(rr.error){ showToast(rr.error, false); return; }
   var btn=document.getElementById("ev-save-btn"); btn.disabled=true;
-  var now=firebase.firestore.FieldValue.serverTimestamp(), editing=!!editingEventId, p;
+  var now=firebase.firestore.FieldValue.serverTimestamp(), editing=!!editingEventId, b=db.batch(), ref;
+  x.hasResume=!!rr.data;
   if(editing){
-    p=db.collection("events").doc(editingEventId).update(Object.assign(x,{updatedAt:now}));
+    ref=db.collection("events").doc(editingEventId);
+    b.update(ref,Object.assign(x,{updatedAt:now}));
   }else{
     var j=JICHIKAI.find(function(k){ return k.id===loggedInJid; })||{};
-    p=db.collection("events").add(Object.assign(x,{groupId:loggedInJid,groupName:j.name||"",createdAt:now,createdBy:"admin.html"}));
+    ref=db.collection("events").doc();
+    b.set(ref,Object.assign(x,{groupId:loggedInJid,groupName:j.name||"",createdAt:now,createdBy:"admin.html"}));
   }
-  p.then(function(){
+  var rref=db.collection("eventResumes").doc(ref.id);
+  if(rr.data) b.set(rref,Object.assign(rr.data,{groupId:loggedInJid,updatedAt:now}));
+  else if(editing&&eventStore[editingEventId]&&eventStore[editingEventId].hasResume) b.delete(rref);
+  b.commit().then(function(){
     btn.disabled=false; cancelAdminEventEdit(); ADM_CAL.show(x.date);
     showToast(editing?"予定を直しました":"予定を追加しました", false);
   }).catch(function(e){ console.error(e); btn.disabled=false; showToast("保存できませんでした", false); });
@@ -1196,11 +1216,94 @@ function saveAdminEvent(){
 function deleteAdminEvent(id){
   var x=eventStore[id]; if(!x) return;
   if(!confirm("「"+x.title+"」（"+x.date.replace(/-/g,"/")+"）をカレンダーから削除します。よろしいですか？")) return;
-  db.collection("events").doc(id).delete().then(function(){
+  var b=db.batch(); b.delete(db.collection("events").doc(id));
+  if(x.hasResume) b.delete(db.collection("eventResumes").doc(id));
+  b.commit().then(function(){
     if(editingEventId===id) cancelAdminEventEdit();
     showToast("予定を削除しました", false);
   }).catch(function(e){ console.error(e); showToast("削除できませんでした", false); });
 }
+
+/* ── 予定の「くわしい案内」（文字だけ。eventResumes/{予定のID}。board-admin.html と同じ形）── */
+var evResFor=null, evResLoading=false;
+var PROG_LABELS=["当日の流れ","式次第","プログラム"];
+var PROG_HINT={"当日の流れ":{t:["例：9:00","例：9:10"],i:["例：集合・受付","例：清掃開始"],n:"時刻と、そのとき何をするかを1行ずつ書きます。"},
+  "式次第":{t:["",""],i:["例：開会のことば","例：区長あいさつ"],n:"式や総会の進行の順番を1行ずつ書きます。時刻は空けてかまいません（住民の画面では 1. 2. 3. と番号が付きます）。"},
+  "プログラム":{t:["例：18:00","例：18:30"],i:["例：子ども会　エイサー","例：青年会　演舞"],n:"発表会や祭りなどの演目を、時刻と一緒に1行ずつ書きます。"}};
+var RES_F=[["purpose","ねらい・内容",400,"例：地域のみなさんで公民館の周りをきれいにします。",1],
+  ["target","対象・定員",100,"例：区民のみなさん",0],["fee","参加費",60,"例：無料",0],
+  ["bring","持ち物",200,"例：軍手、タオル、飲み物",1],["apply","申し込み・締め切り",200,"例：申し込みは要りません",1],
+  ["contact","問い合わせ",100,"例：公民館（電話は任意）",0],["note","そのほか",600,"",1]];
+function escA(s){ return esc(s).replace(/"/g,"&quot;"); }
+function progLines(s){ return String(s||"").split("\n").filter(function(l){ return l.trim(); }).map(function(l){ var i=l.indexOf("\t"); return i<0?["",l]:[l.slice(0,i),l.slice(i+1)]; }); }
+function progHint(lb){
+  var h=PROG_HINT[lb]||PROG_HINT[PROG_LABELS[0]];
+  for(var i=0;document.getElementById("rPT"+i);i++){
+    document.getElementById("rPT"+i).placeholder=h.t[i]||""; document.getElementById("rPI"+i).placeholder=h.i[i]||""; }
+  var n=document.getElementById("rPLnote"); if(n) n.innerHTML='住民の画面では「<b>'+esc(lb)+'</b>」の見出しで表示されます。'+h.n;
+}
+function resProw(i,r,ph){
+  return '<div class="ev-prow"><input class="form-input" type="text" id="rPT'+i+'" maxlength="12" placeholder="'+escA(ph.t[i]||"")+'" aria-label="時刻 '+(i+1)+'行目" value="'+escA(r[0])+'">'
+    +'<input class="form-input" type="text" id="rPI'+i+'" maxlength="60" placeholder="'+escA(ph.i[i]||"")+'" aria-label="内容 '+(i+1)+'行目" value="'+escA(r[1])+'"></div>';
+}
+function resField(f,d){
+  var id="r_"+f[0], v=d[f[0]]||"";
+  return '<div class="form-group"><label class="form-label" for="'+id+'">'+f[1]+'</label>'
+    +(f[4]?'<textarea class="form-input" id="'+id+'" maxlength="'+f[2]+'" placeholder="'+escA(f[3])+'">'+esc(v)+'</textarea>'
+      :'<input class="form-input" type="text" id="'+id+'" maxlength="'+f[2]+'" placeholder="'+escA(f[3])+'" value="'+escA(v)+'">')+'</div>';
+}
+function drawResForm(d,open){
+  var box=document.getElementById("ev-res-box"); if(!box) return;
+  d=d||{};
+  var rows=progLines(d.program), n=Math.max(3,rows.length+(rows.length?1:0));
+  var pl=PROG_LABELS.indexOf(d.progLabel)>=0?d.progLabel:PROG_LABELS[0], ph=PROG_HINT[pl];
+  var h='<details class="ev-res"'+(open?" open":"")+'><summary>くわしい案内（任意）</summary>'
+    +(evResLoading?'<p class="ev-res-note">くわしい案内を読み込んでいます…</p>':"")
+    +'<p class="ev-res-note">書いた欄だけが、地域ボードの住民の画面に「くわしい案内」としてそろった形で表示されます。日時・場所・自治会名は、上の欄から自動で入ります。名簿など個人の情報は書かないでください。</p>'
+    +resField(RES_F[0],d)
+    +'<div class="form-group"><label class="form-label" for="r_progLabel">時刻と内容を1行ずつ（見出しを選べます）</label>'
+    +'<select class="form-select" id="r_progLabel" style="max-width:14em" onchange="progHint(this.value)">'
+    +PROG_LABELS.map(function(x){ return '<option'+(x===pl?" selected":"")+'>'+x+'</option>'; }).join("")+'</select>'
+    +'<p class="ev-res-note" id="rPLnote">住民の画面では「<b>'+esc(pl)+'</b>」の見出しで表示されます。'+ph.n+'</p>'
+    +'<div id="ev-prows">';
+  for(var i=0;i<n;i++) h+=resProw(i,rows[i]||["",""],ph);
+  h+='</div><button type="button" class="ev-addrow" id="ev-addrow" onclick="addResRow()">行を足す</button></div>';
+  for(var k=1;k<RES_F.length;k++) h+=resField(RES_F[k],d);
+  box.innerHTML=h+'</details>';
+}
+function addResRow(){
+  var n=0; while(document.getElementById("rPT"+n)) n++;
+  if(n>=15) return;
+  var lb=document.getElementById("r_progLabel").value, ph=PROG_HINT[lb]||PROG_HINT[PROG_LABELS[0]];
+  document.getElementById("ev-prows").insertAdjacentHTML("beforeend",resProw(n,["",""],ph));
+  if(n+1>=15) document.getElementById("ev-addrow").style.display="none";
+}
+function loadEvResume(id){
+  evResLoading=true; drawResForm(null,false);
+  db.collection("eventResumes").doc(id).get().then(function(s){
+    if(evResFor!==id) return;
+    evResLoading=false; var d=s.exists?s.data():null; drawResForm(d,!!d);
+  }).catch(function(e){
+    console.error(e); if(evResFor!==id) return;
+    evResLoading=false; drawResForm(null,false); showToast("くわしい案内を読み込めませんでした", false);
+  });
+}
+function readEvResume(){
+  if(!document.getElementById("r_purpose")) return {data:null};
+  var d={}, any=false, lines=[];
+  for(var i=0;document.getElementById("rPT"+i);i++){
+    var tt=document.getElementById("rPT"+i).value.replace(/[\t\n]/g," ").trim(), it=document.getElementById("rPI"+i).value.replace(/[\t\n]/g," ").trim();
+    if(tt||it) lines.push(tt+"\t"+it);
+  }
+  if(lines.length){
+    d.program=lines.join("\n"); any=true;
+    var lb=document.getElementById("r_progLabel").value; d.progLabel=PROG_LABELS.indexOf(lb)>=0?lb:PROG_LABELS[0];
+    if(d.program.length>1200) return {error:"時刻と内容の行が長すぎます。行を減らしてください"};
+  }
+  RES_F.forEach(function(f){ var v=String(document.getElementById("r_"+f[0]).value||"").trim(); if(v){ d[f[0]]=v.slice(0,f[2]); any=true; } });
+  return {data:any?d:null};
+}
+drawResForm(null,false);
 
 function switchAdminTab(tab){
   var noticePanel=document.getElementById("adminpanel-notice");
