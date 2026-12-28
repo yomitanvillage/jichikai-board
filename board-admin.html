@@ -74,6 +74,10 @@ table.list tr.click{cursor:pointer}table.list tr.click:hover{background:#f7f9fc}
 .msg.err{background:var(--red-pale);color:#8a1c28;border:1.5px solid #f0b4ba;font-weight:700}
 .msg.ok{background:var(--green-pale);color:var(--green-deep);border:1.5px solid #b9dcc6;font-weight:700}
 .msg.info{background:var(--navy-pale);color:var(--navy)}
+.srck{border-bottom:1px dotted #8a96a6;cursor:help}
+details.an-rd{margin-top:4px;font-size:13px}
+details.an-rd>summary{cursor:pointer;color:var(--navy)}
+details.an-rd ul{margin:2px 0;padding-left:1.2em;font-size:13px}
 .an{border:1.5px solid #e2c36b;background:#fff9e6;border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
 .an .an-h{font-size:12px;font-weight:800;color:#8a6400;margin-bottom:2px}
 .an .an-t{font-weight:800;font-size:15.5px;color:var(--ink)}
@@ -159,7 +163,7 @@ var db=null, auth=null, INFO=null, creatorApp=null;
 var me=null;              // {uid,email,verified,isSys,members:[...]}
 var view="loading";       // loading | login | forgot | sys | group | none
 var S={tab:"apps",gfilter:"all",gq:"",openGroup:null,proxy:false,msg:null,busy:false,edit:null,ptype:"notice",img:null,evEdit:null,fresh:false};
-var GROUPS=[], APPS=[], MEMBERS=[], GMEMBERS=[], POSTS=[], EVENTS=[], NOTICES=[];
+var GROUPS=[], APPS=[], MEMBERS=[], GMEMBERS=[], POSTS=[], EVENTS=[], NOTICES=[], READS=[];
 var unsub=[];
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -1083,7 +1087,7 @@ function dashEntry(o){
   var mx=Math.max(1,Math.max.apply(null,rows.map(function(x){return x.n;})));
   var h='<div class="card"><h2>入口ごとの数<span class="note">（地域ボードを開いた入口・'+r.label+'）</span></h2>'
     +'<table class="list dentry"><tr><th>入口</th><th>'+r.label+'</th><th></th><th>全期間</th></tr>'
-    +rows.map(function(x){return '<tr><td>'+SOURCES[x.k]+'</td><td class="n">'+x.n.toLocaleString()+'</td><td style="width:40%"><span class="dbar1" style="width:'+(x.n/mx*100)+'%"></span></td><td class="n">'+x.t.toLocaleString()+'</td></tr>';}).join("")+'</table>'
+    +rows.map(function(x){return '<tr><td><span class="srck" title="?from='+x.k+'">'+SOURCES[x.k]+'</span></td><td class="n">'+x.n.toLocaleString()+'</td><td style="width:40%"><span class="dbar1" style="width:'+(x.n/mx*100)+'%"></span></td><td class="n">'+x.t.toLocaleString()+'</td></tr>';}).join("")+'</table>'
     +'<p class="note">案内のURLやQRコードに、入口ごとの印（?from=…）を付けておくと、ここで数えます。同じ人が開き直しても、ブラウザを閉じるまでは1回です。印のないURLで開いた人は数えません。</p>'
     +'<details><summary class="note">入口ごとのURL（案内に使う）</summary><table class="list">'
     +Object.keys(SOURCES).map(function(k){var u=BOARD_URL+"?from="+k;return '<tr><td>'+SOURCES[k]+'</td><td class="note" style="word-break:break-all">'+esc(u)+'</td><td><button class="btn line sm" style="white-space:nowrap" onclick="copyText(\''+u+'\')">コピー</button></td></tr>';}).join("")
@@ -1105,7 +1109,31 @@ function dashJichi(o){
 /* ── 運営からのお知らせ（adminNotices）── */
 var AN_TARGET={all:"全員",jichi:"自治会すべて",group:"団体すべて",ids:"選んだ自治会・団体"};
 function anSeen(){try{return JSON.parse(localStorage.getItem("an_seen")||"[]");}catch(e){return [];}}
-function anMark(id){var a=anSeen();if(a.indexOf(id)<0){a.push(id);try{localStorage.setItem("an_seen",JSON.stringify(a.slice(-200)));}catch(e){}}render();}
+function anMark(id){
+  var a=anSeen();if(a.indexOf(id)<0){a.push(id);try{localStorage.setItem("an_seen",JSON.stringify(a.slice(-200)));}catch(e){}}
+  // 確認の記録（団体ごとに1件。あて先になっている自分の団体すべてに残す）
+  var n=NOTICES.filter(function(x){return x.id===id;})[0], now=firebase.firestore.FieldValue.serverTimestamp();
+  if(n) me.members.filter(function(m){return anFor(n,[m.groupId]);}).forEach(function(m){
+    db.collection("noticeReads").doc(id+"_"+m.groupId).set({noticeId:id,gid:m.groupId,by:String(m.name||"").slice(0,60),at:now}).catch(function(e){console.warn(e);});
+  });
+  render();
+}
+function anRecipients(n){ // あて先の自治会・団体のID
+  if(n.target==="ids") return (n.ids||[]).slice();
+  return GROUPS.filter(function(g){return g.cat==="j"?(n.target==="all"||n.target==="jichi"):(g.status==="active"&&(n.target==="all"||n.target==="group"));}).map(function(g){return g.id;});
+}
+function anReads(nid){return READS.filter(function(r){return r.noticeId===nid;});}
+function anReadList(n){
+  var rec=anRecipients(n), rd=anReads(n.id), by={}; rd.forEach(function(r){by[r.gid]=r;});
+  var done=rec.filter(function(g){return by[g];}), yet=rec.filter(function(g){return !by[g];});
+  S.anRd=S.anRd||{};
+  return '<details class="an-rd"'+(S.anRd[n.id]?" open":"")+' ontoggle="S.anRd[\''+esc(n.id)+'\']=this.open"><summary>確認 <b>'+done.length+'</b> / '+rec.length+'</summary>'
+    +'<p class="note" style="margin:6px 0 2px"><b>確認した（'+done.length+'）</b></p>'
+    +(done.length?'<ul>'+done.map(function(g){var r=by[g];return '<li>'+esc(anName(g))+'<span class="note">　'+(r.at?fmt(r.at):"")+(r.by?"　"+esc(r.by):"")+'</span></li>';}).join("")+'</ul>':'<p class="note">まだいません。</p>')
+    +'<p class="note" style="margin:6px 0 2px"><b>まだ（'+yet.length+'）</b></p>'
+    +(yet.length?'<p class="note">'+yet.map(function(g){return esc(anName(g));}).join("、")+'</p>':'<p class="note">全員が確認しました。</p>')
+    +'</details>';
+}
 function anFor(n,gids){ // この人の団体あてか（団体の管理画面は、自治会以外の団体）
   if(n.target==="all"||n.target==="group") return true;
   if(n.target==="ids") return (n.ids||[]).some(function(id){return gids.indexOf(id)>=0;});
@@ -1153,7 +1181,7 @@ function noticeAdminCard(){
   list.forEach(function(n){
     var who=n.target==="ids"?(n.ids||[]).map(anName).join("、"):AN_TARGET[n.target];
     h+='<div class="an-row"><div class="grow"><b>'+esc(n.title)+'</b>'+(n.until<t?' <span class="badge b-pre">期限切れ</span>':' <span class="badge b-act">表示中</span>')
-      +'<div class="note" style="margin:2px 0 0">あて先：'+esc(who)+'　期限：'+esc(n.until.replace(/-/g,"/"))+'まで</div></div>'
+      +'<div class="note" style="margin:2px 0 0">あて先：'+esc(who)+'　期限：'+esc(n.until.replace(/-/g,"/"))+'まで</div>'+anReadList(n)+'</div>'
       +'<button class="btn line sm" onclick="anEdit(\''+esc(n.id)+'\')">直す</button><button class="btn ng sm" onclick="deleteNotice(\''+esc(n.id)+'\')">削除</button></div>';
   });
   return h+'</div>';
@@ -1174,7 +1202,8 @@ function saveNotice(){
 function deleteNotice(id){
   var n=NOTICES.filter(function(x){return x.id===id;})[0]; if(!n) return;
   if(!confirm("お知らせ「"+n.title+"」を削除します。よろしいですか？")) return;
-  db.collection("adminNotices").doc(id).delete().then(function(){if(S.anEdit===id) anCancel();toast("お知らせを削除しました");}).catch(function(e){toast("削除できませんでした（"+(e.code||e)+"）");});
+  var b=db.batch(); b.delete(db.collection("adminNotices").doc(id)); anReads(id).forEach(function(r){b.delete(db.collection("noticeReads").doc(r.id));});
+  b.commit().then(function(){if(S.anEdit===id) anCancel();toast("お知らせを削除しました");}).catch(function(e){toast("削除できませんでした（"+(e.code||e)+"）");});
 }
 
 /* ── データの読み込み ── */
@@ -1188,6 +1217,7 @@ function startData(){
   if(me.isSys){
     listen(db.collection("applications"),function(s){APPS=docs(s);render();});
     listen(db.collection("members"),function(s){MEMBERS=docs(s);render();});
+    listen(db.collection("noticeReads"),function(s){READS=docs(s);render();});
   }
   me.members.forEach(function(m){
     listen(db.collection("posts").where("groupId","==",m.groupId),function(s){
@@ -1202,7 +1232,7 @@ function startData(){
 }
 function onUser(u){
   stopAll(); S={tab:"apps",gfilter:"all",gq:"",openGroup:null,proxy:false,msg:null,busy:false,edit:null,ptype:"notice",img:null,evEdit:null,fresh:false};
-  GROUPS=[];APPS=[];MEMBERS=[];GMEMBERS=[];POSTS=[];EVENTS=[];NOTICES=[];DASH.data=null;DASH.at=0;
+  GROUPS=[];APPS=[];MEMBERS=[];GMEMBERS=[];POSTS=[];EVENTS=[];NOTICES=[];READS=[];DASH.data=null;DASH.at=0;
   if(!u){me=null;view="login";render();return;}
   view="loading";render();
   var email=(u.email||"").toLowerCase();

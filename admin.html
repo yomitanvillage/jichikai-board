@@ -1321,7 +1321,11 @@ drawResForm(null,false);
 var unsubscribeNotices=null, adminNotices=[];
 function anToday(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function anSeen(){ try{ return JSON.parse(localStorage.getItem("an_seen")||"[]"); }catch(e){ return []; } }
-function anMark(id){ var a=anSeen(); if(a.indexOf(id)<0){ a.push(id); try{ localStorage.setItem("an_seen",JSON.stringify(a.slice(-200))); }catch(e){} } renderAdminNotices(); }
+function anMark(id){
+  var a=anSeen(); if(a.indexOf(id)<0){ a.push(id); try{ localStorage.setItem("an_seen",JSON.stringify(a.slice(-200))); }catch(e){} }
+  if(loggedInJid&&firebaseOk) db.collection("noticeReads").doc(id+"_"+loggedInJid).set({noticeId:id,gid:loggedInJid,at:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(e){ console.warn(e); });
+  renderAdminNotices();
+}
 function subscribeAdminNotices(){
   if(!firebaseOk) return;
   unsubscribeNotices=db.collection("adminNotices").where("until",">=",anToday()).onSnapshot(function(snap){
