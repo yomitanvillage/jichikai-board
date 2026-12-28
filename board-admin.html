@@ -201,6 +201,7 @@ function render(){
   S.fresh=false;
   if(fid){var f=document.getElementById(fid);if(f&&f.focus&&f.type!=="file") f.focus();}
   if(typeof updCount==="function") updCount();
+  var pls=document.getElementById("r_progLabel"); if(pls) progHint(pls.value);
 }
 function msgHTML(){return S.msg?'<div class="msg '+S.msg.t+'" role="alert">'+S.msg.h+'</div>':"";}
 function viewLogin(){
@@ -727,6 +728,16 @@ function saveEvent(gid){
 }
 /* ── 予定の「くわしい案内」（文字だけ。eventResumes/{予定のID}）── */
 var PROG_LABELS=["当日の流れ","式次第","プログラム"];
+/* 見出しごとの入力例（1行目と2行目）と説明。見出しを切り替えると入れ替わる */
+var PROG_HINT={"当日の流れ":{t:["例：18:00","例：18:15"],i:["例：受付","例：ゲーム開始"],n:"時刻と、そのとき何をするかを1行ずつ書きます。"},
+  "式次第":{t:["",""],i:["例：開会のことば","例：会長あいさつ"],n:"式や総会の進行の順番を1行ずつ書きます。時刻は空けてかまいません（住民の画面では 1. 2. 3. と番号が付きます）。"},
+  "プログラム":{t:["例：13:00","例：13:30"],i:["例：第1部　合唱","例：第2部　エイサー"],n:"発表会などの演目を、時刻と一緒に1行ずつ書きます。"}};
+function progHint(lb){
+  var h=PROG_HINT[lb]||PROG_HINT[PROG_LABELS[0]];
+  for(var i=0;document.getElementById("rPT"+i);i++){
+    document.getElementById("rPT"+i).placeholder=h.t[i]||""; document.getElementById("rPI"+i).placeholder=h.i[i]||"";}
+  var n=document.getElementById("rPLnote"); if(n) n.innerHTML='住民の画面では「<b>'+esc(lb)+'</b>」の見出しで表示されます。'+h.n;
+}
 var RES_F=[["purpose","ねらい・内容",400,"例：地域の子どもたちとクリスマス会を楽しみます。",1],
   ["target","対象・定員",100,"例：小学生と保護者／30人",0],["fee","参加費",60,"例：300円",0],
   ["bring","持ち物",200,"例：300円程度のプレゼント",1],["apply","申し込み・締め切り",200,"例：12月20日までに会長へ",1],
@@ -749,11 +760,12 @@ function resumeForm(){
     +'<p class="note">書いた欄だけが、住民の画面に「くわしい案内」としてそろった形で表示されます。日時・場所・団体名は、上の欄から自動で入ります。名簿など個人の情報は書かないでください。</p>';
   h+=resField(RES_F[0],d);
   var pl=PROG_LABELS.indexOf(d.progLabel)>=0?d.progLabel:PROG_LABELS[0];
-  h+='<label class="f" for="r_progLabel">時刻と内容を1行ずつ（見出しを選べます）</label><select id="r_progLabel" style="max-width:14em">'
+  var ph=PROG_HINT[pl];
+  h+='<label class="f" for="r_progLabel">時刻と内容を1行ずつ（見出しを選べます）</label><select id="r_progLabel" style="max-width:14em" onchange="progHint(this.value)">'
     +PROG_LABELS.map(function(x){return '<option'+(x===pl?" selected":"")+'>'+x+'</option>';}).join("")+'</select>'
-    +'<p class="note">総会や式典は「式次第」、発表会は「プログラム」など、行事に合う見出しを選んでください。時刻は空けてもかまいません。</p>';
+    +'<p class="note" id="rPLnote">住民の画面では「<b>'+esc(pl)+'</b>」の見出しで表示されます。'+ph.n+'</p>';
   for(var i=0;i<n;i++){var r=rows[i]||["",""];
-    h+='<div class="prow"><input type="text" id="rPT'+i+'" maxlength="12" placeholder="'+(i===0?"例：18:00":"")+'" aria-label="時刻 '+(i+1)+'行目" value="'+esc(r[0])+'"><input type="text" id="rPI'+i+'" maxlength="60" placeholder="'+(i===0?"例：受付":"")+'" aria-label="内容 '+(i+1)+'行目" value="'+esc(r[1])+'"></div>';}
+    h+='<div class="prow"><input type="text" id="rPT'+i+'" maxlength="12" placeholder="'+esc(ph.t[i]||"")+'" aria-label="時刻 '+(i+1)+'行目" value="'+esc(r[0])+'"><input type="text" id="rPI'+i+'" maxlength="60" placeholder="'+esc(ph.i[i]||"")+'" aria-label="内容 '+(i+1)+'行目" value="'+esc(r[1])+'"></div>';}
   if(n<15) h+='<button type="button" class="linkbtn" onclick="S.resRows='+(n+1)+';render()">行を足す</button>';
   for(var k=1;k<RES_F.length;k++) h+=resField(RES_F[k],d);
   return h+'<div style="height:10px"></div></details>';
