@@ -74,7 +74,8 @@ table.list tr.click{cursor:pointer}table.list tr.click:hover{background:#f7f9fc}
 .msg.err{background:var(--red-pale);color:#8a1c28;border:1.5px solid #f0b4ba;font-weight:700}
 .msg.ok{background:var(--green-pale);color:var(--green-deep);border:1.5px solid #b9dcc6;font-weight:700}
 .msg.info{background:var(--navy-pale);color:var(--navy)}
-.srck{border-bottom:1px dotted #8a96a6;cursor:help}
+.srck{position:relative;border-bottom:1px dotted #8a96a6;cursor:default}
+.srck:hover::after{content:attr(data-k);position:absolute;left:0;bottom:calc(100% + 4px);background:#2b3440;color:#fff;font-family:"DM Mono",monospace;font-size:12px;line-height:1;padding:5px 7px;border-radius:6px;white-space:nowrap;z-index:5;pointer-events:none}
 details.an-rd{margin-top:4px;font-size:13px}
 details.an-rd>summary{cursor:pointer;color:var(--navy)}
 details.an-rd ul{margin:2px 0;padding-left:1.2em;font-size:13px}
@@ -1087,7 +1088,7 @@ function dashEntry(o){
   var mx=Math.max(1,Math.max.apply(null,rows.map(function(x){return x.n;})));
   var h='<div class="card"><h2>入口ごとの数<span class="note">（地域ボードを開いた入口・'+r.label+'）</span></h2>'
     +'<table class="list dentry"><tr><th>入口</th><th>'+r.label+'</th><th></th><th>全期間</th></tr>'
-    +rows.map(function(x){return '<tr><td><span class="srck" title="?from='+x.k+'">'+SOURCES[x.k]+'</span></td><td class="n">'+x.n.toLocaleString()+'</td><td style="width:40%"><span class="dbar1" style="width:'+(x.n/mx*100)+'%"></span></td><td class="n">'+x.t.toLocaleString()+'</td></tr>';}).join("")+'</table>'
+    +rows.map(function(x){return '<tr><td><span class="srck" data-k="?from='+x.k+'">'+SOURCES[x.k]+'</span></td><td class="n">'+x.n.toLocaleString()+'</td><td style="width:40%"><span class="dbar1" style="width:'+(x.n/mx*100)+'%"></span></td><td class="n">'+x.t.toLocaleString()+'</td></tr>';}).join("")+'</table>'
     +'<p class="note">案内のURLやQRコードに、入口ごとの印（?from=…）を付けておくと、ここで数えます。同じ人が開き直しても、ブラウザを閉じるまでは1回です。印のないURLで開いた人は数えません。</p>'
     +'<details><summary class="note">入口ごとのURL（案内に使う）</summary><table class="list">'
     +Object.keys(SOURCES).map(function(k){var u=BOARD_URL+"?from="+k;return '<tr><td>'+SOURCES[k]+'</td><td class="note" style="word-break:break-all">'+esc(u)+'</td><td><button class="btn line sm" style="white-space:nowrap" onclick="copyText(\''+u+'\')">コピー</button></td></tr>';}).join("")
