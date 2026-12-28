@@ -177,6 +177,7 @@ mark{background:#ffe58a;border-radius:2px;padding:0 1px}
 .sc-t{font-size:13.5px;font-weight:700;line-height:1.55;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 .sc-m{font-size:11px;color:var(--ink-light);margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .sc-m .badge{font-size:10px;padding:0 6px}
+.sc-m .badge.sres{background:#e3f1e8;color:var(--green-deep);border:1px solid #b9dcc5}
 .scrap.urgent{grid-column:1 / -1;background:#fff5f5;box-shadow:0 0 0 2px var(--red-soft),0 3px 8px rgba(160,0,0,.12)}
 .scrap.urgent .tape{background:#f6b3b8}
 .scrap.urgent .stamp{position:absolute;right:10px;top:8px;border:2px solid var(--red-soft);color:var(--red-soft);font-weight:800;font-size:12px;padding:0 6px;border-radius:4px;transform:rotate(6deg)}
@@ -521,7 +522,8 @@ function scrap(p){
 function scrapEv(e){
   var g=G(e.g);
   return btn("scrap sev c-"+g.cat,"goev",e.id,'<span class="tape"></span><span class="sdate">'+fmtMD(e.date)+'<small>（'+wd(e.date)+'）'+esc(e.time)+'</small></span>'
-    +'<span class="sc-g">'+esc(g.name)+'</span><span class="sc-t">'+esc(e.title)+'</span>'+(e.place?'<span class="sc-m">'+icn(P.pin,11,true)+esc(e.place)+'</span>':""));
+    +'<span class="sc-g">'+esc(g.name)+'</span><span class="sc-t">'+esc(e.title)+'</span>'
+    +(e.place||e.res?'<span class="sc-m">'+(e.place?icn(P.pin,11,true)+esc(e.place):"")+(e.res?'<span class="badge sres">くわしい案内あり</span>':"")+'</span>':""));
 }
 function inMy(gid){return !!S.myJ&&(gid===S.myJ||areaOf({id:gid})===S.myJ);}
 function sbPages(){
