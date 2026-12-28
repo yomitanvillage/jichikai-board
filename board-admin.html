@@ -99,6 +99,10 @@ table.list tr.click{cursor:pointer}table.list tr.click:hover{background:#f7f9fc}
 .evrow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #edf0f4;flex-wrap:wrap}
 .evrow .d{min-width:5.2em;font-weight:800;color:var(--navy);font-size:14px;line-height:1.3}.evrow .d span{font-weight:500;font-size:12.5px;color:var(--ink-light)}
 .evrow .b{flex:1;min-width:150px}.evrow .act{display:flex;gap:6px}
+details.res{margin-top:12px;border:1.5px solid var(--border);border-radius:10px;background:#fff;padding:0 12px}
+details.res>summary{cursor:pointer;font-weight:800;padding:10px 0;color:var(--navy)}
+details.res[open]>summary{border-bottom:1px solid #edf0f4;margin-bottom:4px}
+.prow{display:grid;grid-template-columns:7.5em 1fr;gap:8px;margin-top:6px}
 details.past{margin-top:8px}details.past summary{cursor:pointer;font-size:13.5px;color:var(--ink-light);font-weight:700}
 .dtodo{margin:0;padding-left:20px;font-size:14px;line-height:1.7}.dtodo li{margin-bottom:6px}
 .dbar-h{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px}
@@ -674,7 +678,7 @@ function evCal(gid){
       return (up.length?up.map(eventRow).join(""):'<p class="empty">これからの予定はありません。</p>')
         +(past.length?'<details class="past"><summary>終わった予定（'+past.length+'件）</summary>'+past.map(eventRow).join("")+'</details>':"");
     },
-    addOn:function(d){S.evEdit=null;S.evDup=null;S.evDate=d;S.fresh=true;render();var c=document.getElementById("eTitle");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.focus({preventScroll:true});}}
+    addOn:function(d){evReset();S.evDate=d;render();var c=document.getElementById("eTitle");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.focus({preventScroll:true});}}
   });
   return EVCALS[k];
 }
@@ -691,33 +695,91 @@ function eventsCard(gid){
     +'<label class="f" for="ePlace">場所（任意）</label><input type="text" id="ePlace" maxlength="60" list="ePlaceList" autocomplete="off" placeholder="例：文化センター" value="'+esc(src?src.place:"")+'">'
     +EvCal.placeList("ePlaceList",groupPlaces(gid))
     +'<label class="chk" style="font-weight:500"><input type="checkbox" id="eShare"'+((src?src.share:(G(gid)||{}).calShare!==false)?" checked":"")+'>村全体のカレンダーにも載せる</label>'
+    +resumeForm()
     +'<div class="btns"><button class="btn sm" onclick="saveEvent(\''+gid+'\')">'+(e?"保存する":"追加する")+'</button>'
-    +(src?'<button class="linkbtn" onclick="S.evEdit=null;S.evDup=null;S.evDate=null;S.fresh=true;render()">'+(e?"直すのをやめる":"複製をやめる")+'</button>':"")+'</div>'
+    +(src?'<button class="linkbtn" onclick="evReset();render()">'+(e?"直すのをやめる":"複製をやめる")+'</button>':"")+'</div>'
     +(e&&e.postId?'<p class="note">この予定はお知らせ記事とつながっています。直すと、住民の画面の記事にも新しい日時が表示されます。</p>':"")+'</div>';
   return h+'</div>';
 }
 function eventRow(x){
   return '<div class="evrow"><div class="d">'+fmtDay(x.date)+(x.time?'<br><span>'+esc(x.time)+'</span>':"")+'</div>'
     +'<div class="b"><b>'+esc(x.title)+'</b>'+(x.place?'<span class="note">　'+esc(x.place)+'</span>':"")
-    +'<div><span class="badge '+(x.share?"b-act":"b-pre")+'">'+(x.share?"村全体にも掲載":"団体の中だけ")+'</span>'+(x.postId?' <span class="badge b-web">記事あり</span>':"")+'</div></div>'
+    +'<div><span class="badge '+(x.share?"b-act":"b-pre")+'">'+(x.share?"村全体にも掲載":"団体の中だけ")+'</span>'+(x.postId?' <span class="badge b-web">記事あり</span>':"")+(x.hasResume?' <span class="badge b-web">案内あり</span>':"")+'</div></div>'
     +'<div class="act"><button class="btn line sm" onclick="editEvent(\''+x.id+'\')">直す</button><button class="btn line sm" onclick="dupEvent(\''+x.id+'\')">複製</button><button class="btn ng sm" onclick="deleteEvent(\''+x.id+'\')">削除</button></div></div>';
 }
-function dupEvent(id){S.evEdit=null;S.evDup=id;S.evDate=null;S.fresh=true;render();var c=document.getElementById("eDate");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.focus({preventScroll:true});}}
-function editEvent(id){S.evEdit=id;S.evDup=null;S.evDate=null;S.fresh=true;render();var c=document.getElementById("eTitle");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});}}
+function dupEvent(id){evReset();S.evDup=id;loadResume(id);render();var c=document.getElementById("eDate");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.focus({preventScroll:true});}}
+function editEvent(id){evReset();S.evEdit=id;loadResume(id);render();var c=document.getElementById("eTitle");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});}}
 function saveEvent(gid){
   var tm=EvCal.readTime("eTime"); if(tm.error){toast(tm.error);return;}
   var x={title:val("eTitle"),date:val("eDate"),time:tm.time,place:val("ePlace"),share:document.getElementById("eShare").checked};
   if(!x.title||!x.date){toast("予定の名前と日付を入力してください");return;}
-  var p=S.evEdit?db.collection("events").doc(S.evEdit).update(Object.assign(x,{updatedAt:firebase.firestore.FieldValue.serverTimestamp()}))
-               :db.collection("events").add(eventDoc(gid,x,null));
-  var editing=!!S.evEdit;
-  p.then(function(){S.evEdit=null;S.evDup=null;S.evDate=null;S.fresh=true;evCal(gid).state.anchor=x.date;if(evCal(gid).state.view==="month") evCal(gid).state.day=x.date;toast(editing?"予定を直しました":"予定を追加しました");render();})
+  if(S.resLoading){toast("くわしい案内を読み込んでいます。少し待ってから保存してください");return;}
+  var r=readResume(); if(r.error){toast(r.error);return;}
+  var ts=firebase.firestore.FieldValue.serverTimestamp(), b=db.batch(), editing=!!S.evEdit;
+  var ref=editing?db.collection("events").doc(S.evEdit):db.collection("events").doc();
+  var rref=db.collection("eventResumes").doc(ref.id), old=editing?EV(S.evEdit):null;
+  if(editing){x.hasResume=!!r.data;x.updatedAt=ts;b.update(ref,x);}
+  else{var d=eventDoc(gid,x,null);if(r.data) d.hasResume=true;b.set(ref,d);}
+  if(r.data) b.set(rref,Object.assign({groupId:gid},r.data,{updatedAt:ts}));
+  else if(old&&old.hasResume) b.delete(rref);
+  b.commit().then(function(){evReset();evCal(gid).state.anchor=x.date;if(evCal(gid).state.view==="month") evCal(gid).state.day=x.date;toast(editing?"予定を直しました":"予定を追加しました");render();})
    .catch(function(e){toast("保存できませんでした（"+(e.code||e)+"）");});
+}
+/* ── 予定の「くわしい案内」（文字だけ。eventResumes/{予定のID}）── */
+var PROG_LABELS=["当日の流れ","式次第","プログラム"];
+var RES_F=[["purpose","ねらい・内容",400,"例：地域の子どもたちとクリスマス会を楽しみます。",1],
+  ["target","対象・定員",100,"例：小学生と保護者／30人",0],["fee","参加費",60,"例：300円",0],
+  ["bring","持ち物",200,"例：300円程度のプレゼント",1],["apply","申し込み・締め切り",200,"例：12月20日までに会長へ",1],
+  ["contact","問い合わせ",100,"例：渡慶次子ども会（電話は任意）",0],["note","そのほか",600,"",1]];
+function evReset(){S.evEdit=null;S.evDup=null;S.evDate=null;S.res=null;S.resRows=3;S.resOpen=false;S.resLoading=false;S.fresh=true;}
+function loadResume(id){
+  var e=EV(id); if(!e||!e.hasResume) return;
+  S.resLoading=true;
+  db.collection("eventResumes").doc(id).get().then(function(s){
+    if(S.evEdit!==id&&S.evDup!==id) return;
+    var d=s.exists?s.data():null; S.res=d; S.resLoading=false; S.resOpen=!!d;
+    S.resRows=Math.max(3,progLines(d&&d.program).length+1); S.fresh=true; render();
+  }).catch(function(e){S.resLoading=false;toast("くわしい案内を読み込めませんでした（"+(e.code||e)+"）");render();});
+}
+function progLines(s){return String(s||"").split("\n").filter(function(l){return l.trim();}).map(function(l){var i=l.indexOf("\t");return i<0?["",l]:[l.slice(0,i),l.slice(i+1)];});}
+function resumeForm(){
+  var d=S.res||{}, rows=progLines(d.program), n=Math.max(S.resRows||3,rows.length);
+  var h='<details class="res"'+(S.resOpen?" open":"")+' ontoggle="S.resOpen=this.open"><summary>くわしい案内（任意）</summary>'
+    +(S.resLoading?'<p class="note">くわしい案内を読み込んでいます…</p>':"")
+    +'<p class="note">書いた欄だけが、住民の画面に「くわしい案内」としてそろった形で表示されます。日時・場所・団体名は、上の欄から自動で入ります。名簿など個人の情報は書かないでください。</p>';
+  h+=resField(RES_F[0],d);
+  var pl=PROG_LABELS.indexOf(d.progLabel)>=0?d.progLabel:PROG_LABELS[0];
+  h+='<label class="f" for="r_progLabel">時刻と内容を1行ずつ（見出しを選べます）</label><select id="r_progLabel" style="max-width:14em">'
+    +PROG_LABELS.map(function(x){return '<option'+(x===pl?" selected":"")+'>'+x+'</option>';}).join("")+'</select>'
+    +'<p class="note">総会や式典は「式次第」、発表会は「プログラム」など、行事に合う見出しを選んでください。時刻は空けてもかまいません。</p>';
+  for(var i=0;i<n;i++){var r=rows[i]||["",""];
+    h+='<div class="prow"><input type="text" id="rPT'+i+'" maxlength="12" placeholder="'+(i===0?"例：18:00":"")+'" aria-label="時刻 '+(i+1)+'行目" value="'+esc(r[0])+'"><input type="text" id="rPI'+i+'" maxlength="60" placeholder="'+(i===0?"例：受付":"")+'" aria-label="内容 '+(i+1)+'行目" value="'+esc(r[1])+'"></div>';}
+  if(n<15) h+='<button type="button" class="linkbtn" onclick="S.resRows='+(n+1)+';render()">行を足す</button>';
+  for(var k=1;k<RES_F.length;k++) h+=resField(RES_F[k],d);
+  return h+'<div style="height:10px"></div></details>';
+}
+function resField(f,d){
+  var id="r_"+f[0], v=esc(d[f[0]]||"");
+  return '<label class="f" for="'+id+'">'+f[1]+'</label>'+(f[4]?'<textarea id="'+id+'" maxlength="'+f[2]+'" placeholder="'+f[3]+'">'+v+'</textarea>'
+    :'<input type="text" id="'+id+'" maxlength="'+f[2]+'" placeholder="'+f[3]+'" value="'+v+'">');
+}
+function readResume(){
+  if(!document.getElementById("r_purpose")) return {data:null};
+  var d={}, any=false, lines=[];
+  for(var i=0;document.getElementById("rPT"+i);i++){
+    var tt=val("rPT"+i).replace(/[\t\n]/g," ").trim(), it=val("rPI"+i).replace(/[\t\n]/g," ").trim();
+    if(tt||it) lines.push(tt+"\t"+it);
+  }
+  if(lines.length){d.program=lines.join("\n");any=true;var lb=val("r_progLabel");d.progLabel=PROG_LABELS.indexOf(lb)>=0?lb:PROG_LABELS[0];}
+  if(d.program&&d.program.length>1200) return {error:"プログラムが長すぎます。行を減らしてください"};
+  RES_F.forEach(function(f){var v=String(document.getElementById("r_"+f[0]).value||"").trim();if(v){d[f[0]]=v.slice(0,f[2]);any=true;}});
+  return {data:any?d:null};
 }
 function deleteEvent(id){
   var x=EV(id); if(!x) return;
   if(!confirm("「"+x.title+"」（"+fmtDay(x.date)+"）をカレンダーから削除します。よろしいですか？"+(x.postId?"\n（つながっている記事は残ります）":""))) return;
-  db.collection("events").doc(id).delete().then(function(){if(S.evEdit===id){S.evEdit=null;}toast("予定を削除しました");}).catch(function(e){toast("削除できませんでした（"+(e.code||e)+"）");});
+  var b=db.batch(); b.delete(db.collection("events").doc(id)); if(x.hasResume) b.delete(db.collection("eventResumes").doc(id));
+  b.commit().then(function(){if(S.evEdit===id){evReset();render();}toast("予定を削除しました");}).catch(function(e){toast("削除できませんでした（"+(e.code||e)+"）");});
 }
 
 /* ── 担当者：メンバー ── */
@@ -738,7 +800,7 @@ function membersCard(gid){
 }
 
 /* ── 操作 ── */
-function setTab(t){S.tab=t;S.msg=null;S.edit=null;S.ptype="notice";S.img=null;S.evEdit=null;S.evDup=null;S.evDate=null;S.fresh=true;render();window.scrollTo(0,0);}
+function setTab(t){S.tab=t;S.msg=null;S.edit=null;S.ptype="notice";S.img=null;evReset();render();window.scrollTo(0,0);}
 function toggleGroup(id){S.openGroup=S.openGroup===id?null:id;render();}
 function setMsg(t,h){S.msg={t:t,h:h};}
 function doLogin(){

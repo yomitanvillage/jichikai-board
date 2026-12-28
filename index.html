@@ -259,6 +259,29 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 #welcome li svg{flex:0 0 auto;color:var(--green-deep);margin-top:2px}
 #welcome label{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:14px;cursor:pointer}
 #welcome label input{width:20px;height:20px;accent-color:var(--green-deep)}
+/* ── 予定の「くわしい案内」 ── */
+.ev .rd.rs{border-color:var(--green-deep);color:var(--green-deep);margin-left:4px}
+#resume{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:35;padding:16px}
+#resume.on{display:flex}
+#resume .rbox{background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:100%;overflow:auto;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#resume .rhead{border-bottom:3px solid var(--green-deep);padding-bottom:10px}
+#resume .rkind{display:inline-block;font-size:12px;font-weight:800;color:#fff;background:var(--green-deep);border-radius:999px;padding:2px 10px}
+#resume .rg{font-size:13px;font-weight:700;color:var(--green-deep);margin-top:8px}
+#resume h2{font-size:21px;font-weight:800;line-height:1.4;margin-top:2px}
+#resume .rwhen{font-size:14px;margin-top:6px;line-height:1.6;color:#333}
+#resume dl{margin:12px 0 0}
+#resume dt{font-size:13px;font-weight:800;color:var(--green-deep);margin-top:12px;padding-left:8px;border-left:4px solid var(--green-mid)}
+#resume dd{margin:4px 0 0;font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+#resume table{border-collapse:collapse;width:100%;margin-top:4px;font-size:15px}
+#resume td{border-bottom:1px solid #e3ece6;padding:5px 4px;vertical-align:top;line-height:1.6}
+#resume td.t{width:5.5em;font-weight:800;color:var(--green-deep);white-space:nowrap}
+#resume .rbtns{display:flex;gap:8px;margin-top:18px}
+#resume .rbtns button{flex:1;border:0;border-radius:999px;font-weight:800;font-size:15px;padding:11px;font-family:inherit;cursor:pointer}
+#resume .rprint{background:#fff;color:var(--green-deep);border:2px solid var(--green-deep)!important}
+#resume .rclose{background:var(--green-deep);color:#fff}
+#resume .rfoot{font-size:12px;color:#666;margin-top:12px;line-height:1.5}
+@media print{@page{margin:15mm}body.printing{background:#fff!important}body.printing>*:not(#resume){display:none!important}body.printing #resume{position:static;display:block;background:none;padding:0}
+ body.printing #resume .rbox{box-shadow:none;max-width:none;max-height:none;overflow:visible;padding:0}body.printing #resume .rbtns{display:none}}
 #welcome .wok{display:block;width:100%;margin-top:12px;border:0;border-radius:999px;background:var(--green-deep);color:#fff;font-weight:800;font-size:15px;padding:12px;font-family:inherit}
 </style>
 </head>
@@ -269,6 +292,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 <main class="wrap" id="app"></main>
 <footer class="resfoot"><a href="board-admin.html">団体の管理者の方へ（管理画面）</a></footer>
 <div id="toast" role="status"></div>
+<div id="resume" role="dialog" aria-modal="true" aria-label="くわしい案内"><div class="rbox" id="rbox"></div></div>
 <div id="lightbox" role="dialog" aria-label="写真"><button type="button">閉じる</button><img alt="写真"></div>
 <div id="welcome" role="dialog" aria-modal="true" aria-labelledby="wttl"><div class="wbox">
  <h2 id="wttl"><svg width="24" height="24" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2.5 2 9.2l1.2 1.4L4 10v7.5h4.5V13h3v4.5H16V10l.8.6L18 9.2z"/></svg>地域ボードへようこそ</h2>
@@ -394,7 +418,7 @@ function norm(src,id,x){
 }
 function normEv(id,x){
   if(!okId(id)||!okId(x.groupId)||!/^\d{4}-\d\d-\d\d$/.test(x.date||"")) return null;
-  return {id:id,g:x.groupId,title:String(x.title||""),date:x.date,time:String(x.time||""),place:String(x.place||""),share:x.share===true,post:okId(x.postId)?"p-"+x.postId:null};
+  return {id:id,g:x.groupId,title:String(x.title||""),date:x.date,time:String(x.time||""),place:String(x.place||""),share:x.share===true,post:okId(x.postId)?"p-"+x.postId:null,res:x.hasResume===true};
 }
 function byNew(a,b){return b.t-a.t;}
 function byDate(a,b){return a.date<b.date?-1:a.date>b.date?1:a.time<b.time?-1:a.time>b.time?1:0;}
@@ -471,7 +495,7 @@ function evCard(e,showGroup,kw){
   return '<div class="ev c-'+g.cat+'"><div class="when"><b>'+fmtMD(e.date)+'</b><span>（'+wd(e.date)+'）'+esc(e.time)+'</span></div><div class="what">'
     +(showGroup?btn("gname","board",g.id,hl(g.name,kw)):"")
     +'<div class="ttl">'+hl(e.title,kw)+'</div>'+(e.place?'<div class="det">'+icn(P.pin,12,true)+' '+hl(e.place,kw)+'</div>':"")
-    +(linkedPost(e)?btn("rd","gopost",e.post,"お知らせ記事を読む"):"")+'</div></div>';
+    +(linkedPost(e)?btn("rd","gopost",e.post,"お知らせ記事を読む"):"")+(e.res?btn("rd rs","resume",e.id,"くわしい案内を見る"):"")+'</div></div>';
 }
 function loadingBox(k){return FAILED[k]?'<div class="empty">読み込めませんでした。電波の状態を確かめて、ページを開き直してください。</div>':'<div class="empty">読み込んでいます…</div>';}
 function postsReady(){return LOADED.msgs||LOADED.posts;}
@@ -736,7 +760,7 @@ var ACT={
   board:function(v){openBoard(v);}, back:function(){S.board=null;history.pushState(null,"",location.pathname+location.search);render();top0();},
   btab:function(v){S.btab=v;render();}, fav:toggleFav, like:toggleLike, copy:copyURL, sec:function(v){S.open[v]=!S.open[v];renderGroupList();}, jsort:setJsort,
   day:function(v){S.calDay=v&&S.calDay!==v?v:null;render();}, calprev:function(v){calMove(v,-1);}, calnext:function(v){calMove(v,1);},
-  sbgo:sbGo, gopost:goPost, goev:goEv, photo:function(v){var p=findPost(v);if(p&&p.img) showLightbox(p.img);}
+  sbgo:sbGo, gopost:goPost, goev:goEv, resume:openResume, photo:function(v){var p=findPost(v);if(p&&p.img) showLightbox(p.img);}
 };
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-a]");if(b&&ACT[b.dataset.a]) ACT[b.dataset.a](b.dataset.v);});
 document.addEventListener("input",function(ev){
@@ -755,6 +779,39 @@ function showLightbox(u){var o=document.getElementById("lightbox");o.querySelect
 function closeLightbox(){var o=document.getElementById("lightbox");o.classList.remove("on");o.querySelector("img").removeAttribute("src");}
 document.getElementById("lightbox").addEventListener("click",function(ev){if(ev.target.tagName!=="IMG") closeLightbox();});
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape") closeLightbox();});
+
+/* 予定の「くわしい案内」（eventResumes/{予定のID}。開いたときだけ読む） */
+var RES_L=[["purpose","ねらい・内容"],["program","プログラム"],["target","対象・定員"],["fee","参加費"],["bring","持ち物"],["apply","申し込み・締め切り"],["contact","問い合わせ"],["note","そのほか"]];
+function openResume(id){
+  var e=EV(id); if(!e||!db) return;
+  var o=document.getElementById("resume"), box=document.getElementById("rbox");
+  box.innerHTML='<p>読み込んでいます…</p>'+resBtns(); o.classList.add("on"); resFocus();
+  db.collection("eventResumes").doc(id).get().then(function(s){
+    if(!o.classList.contains("on")) return;
+    box.innerHTML=resHTML(e,s.exists?s.data():null); resFocus();
+  }).catch(function(){box.innerHTML='<p>読み込めませんでした。電波の状態を確かめて、もう一度開いてください。</p>'+resBtns();resFocus();});
+}
+function resHTML(e,d){
+  var g=G(e.g)||{name:""}, h='<div class="rhead"><span class="rkind">くわしい案内</span><div class="rg">'+esc(g.name)+'</div><h2>'+esc(e.title)+'</h2>'
+    +'<div class="rwhen">'+icn(P.cal,13,true)+' '+fmtFull(e.date)+(e.time?'　'+esc(e.time):"")+(e.place?'<br>'+icn(P.pin,13,true)+' '+esc(e.place):"")+'</div></div>';
+  if(!d) return h+'<p style="margin-top:12px">くわしい案内はまだありません。</p>'+resBtns();
+  h+='<dl>';
+  RES_L.forEach(function(f){
+    var v=typeof d[f[0]]==="string"?d[f[0]].trim():""; if(!v) return;
+    if(f[0]==="program"){
+      var lb=["当日の流れ","式次第","プログラム"].indexOf(d.progLabel)>=0?d.progLabel:"当日の流れ";
+      h+='<dt>'+lb+'</dt><dd style="white-space:normal"><table>'+(function(ls){var noT=ls.every(function(l){var i=l.indexOf("\t");return i<=0;});return ls.map(function(l,n){var i=l.indexOf("\t"),tt=noT?(n+1)+".":i<0?"":l.slice(0,i),it=i<0?l:l.slice(i+1);
+        return '<tr><td class="t"'+(noT?' style="width:2.5em"':"")+'>'+esc(tt)+'</td><td>'+esc(it)+'</td></tr>';}).join("");})(v.split("\n"))+'</table></dd>';
+    } else h+='<dt>'+f[1]+'</dt><dd>'+esc(v)+'</dd>';
+  });
+  return h+'</dl><p class="rfoot">読谷村 地域ボード（団体が掲載した内容です）</p>'+resBtns();
+}
+function resBtns(){return '<div class="rbtns"><button type="button" class="rprint" onclick="printResume()">印刷する</button><button type="button" class="rclose" onclick="closeResume()">閉じる</button></div>';}
+function resFocus(){var b=document.querySelector("#resume .rclose");if(b) b.focus();}
+function closeResume(){document.getElementById("resume").classList.remove("on");}
+function printResume(){document.body.classList.add("printing");window.print();setTimeout(function(){document.body.classList.remove("printing");},500);}
+document.getElementById("resume").addEventListener("click",function(ev){if(ev.target.id==="resume") closeResume();});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape") closeResume();});
 
 /* ── DBを読む ── */
 /* 新しい順に n 件。索引（インデックス）がまだ無いときは、並べ替えなしで読む（並べ替えは画面側でもしている） */
