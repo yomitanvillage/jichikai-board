@@ -76,6 +76,11 @@ table.list tr.click{cursor:pointer}table.list tr.click:hover{background:#f7f9fc}
 .msg.info{background:var(--navy-pale);color:var(--navy)}
 .srck{position:relative;border-bottom:1px dotted #8a96a6;cursor:default}
 .srck:hover::after{content:attr(data-k);position:absolute;left:0;bottom:calc(100% + 4px);background:#2b3440;color:#fff;font-family:"DM Mono",monospace;font-size:12px;line-height:1;padding:5px 7px;border-radius:6px;white-space:nowrap;z-index:5;pointer-events:none}
+details.ex-box{margin:6px 0 4px;border:1.5px dashed #c9d3e0;border-radius:10px;padding:8px 12px;background:#fbfcfe}
+details.ex-box>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--navy)}
+.ex-list{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.ex-btn{border:1.5px solid #c9d3e0;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;font-family:inherit;color:#3a4656;cursor:pointer}
+.ex-btn:hover{border-color:var(--navy);color:var(--navy)}
 details.an-rd{margin-top:4px;font-size:13px}
 details.an-rd>summary{cursor:pointer;color:var(--navy)}
 details.an-rd ul{margin:2px 0;padding-left:1.2em;font-size:13px}
@@ -518,6 +523,9 @@ function composeCard(gid,isAdmin){
   if(e&&e.status==="returned"&&e.returnReason) h+='<div class="msg err">担当者からのコメント：'+esc(e.returnReason)+'</div>';
   h+='<label class="f" for="pType">種類</label><select id="pType" onchange="S.ptype=this.value;document.getElementById(\'pEvBox\').style.display=this.value===\'event\'?\'\':\'none\'">'
     +Object.keys(PTYPES).map(function(k){return '<option value="'+k+'"'+(t===k?" selected":"")+'>'+PTYPES[k]+'</option>';}).join("")+'</select>'
+    +(e?'':'<details class="ex-box"'+(S.exOpen?' open':'')+' ontoggle="S.exOpen=this.open"><summary>作例から書く（タップで開く）</summary>'
+      +'<p class="note" style="margin:6px 0 0">作例を選ぶと、下の欄に文が入ります。<b>○</b>のところを書き換えるだけで投稿できます。写真1枚と一言だけでもかまいません。</p>'
+      +'<div class="ex-list">'+POST_EXAMPLES.map(function(x,i){return '<button type="button" class="ex-btn" onclick="useExample('+i+')">'+esc(x.k)+'</button>';}).join("")+'</div></details>')
     +'<label class="f" for="pText">本文（'+TEXT_MAX+'文字まで）</label><textarea id="pText" maxlength="'+TEXT_MAX+'" oninput="updCount()" placeholder="例：エイサーの練習を再開します。">'+(e?esc(e.text):"")+'</textarea>'
     +'<div class="note" style="text-align:right" id="pCount"></div>'
     +'<label class="f">写真（任意・1枚）</label>'
@@ -548,6 +556,24 @@ function composeCard(gid,isAdmin){
   h+='</div></div>';
   return h;
 }
+/* ── 作例から書く ── */
+var POST_EXAMPLES=[
+  {k:"練習日のお知らせ",c:"notice",t:"【練習日のお知らせ】\n○月○日（○）○時から\n場所：○○\n初めての方の見学も歓迎です。"},
+  {k:"発表会・催しのご案内",c:"event",t:"【○○のご案内】\n○月○日（○）○時から\n場所：○○\n入場は無料です。ぜひお越しください。"},
+  {k:"活動の報告・お礼（写真）",c:"notice",t:"○月○日の○○に、会員○人で参加しました。応援ありがとうございました。当日の様子を写真でお届けします。"},
+  {k:"会員の募集",c:"notice",t:"【会員募集】\n○○の仲間を募集しています。年齢や経験は問いません。\n毎週○曜日の○時から、○○で活動しています。気軽に見学に来てください。"},
+  {k:"お休み・中止",c:"notice",t:"【お知らせ】\n○月○日（○）の活動は、○○のためお休みします。\n次回は○月○日（○）です。"},
+  {k:"作品・成果の紹介（写真）",c:"notice",t:"会員で仕上げた○○です。○○をテーマに、○か月かけて取り組みました。"},
+  {k:"うれしい話題（写真）",c:"notice",t:"うれしいお知らせです。\n○○大会で、○○をいただきました。応援してくださった皆さま、ありがとうございました！"}
+];
+function useExample(i){
+  var x=POST_EXAMPLES[i], ta=document.getElementById("pText"); if(!x||!ta) return;
+  if(ta.value.trim()&&ta.value!==x.t&&!confirm("いま書いている文を、作例「"+x.k+"」に入れ替えますか？")) return;
+  ta.value=x.t; updCount();
+  var sel=document.getElementById("pType"); if(sel&&PTYPES[x.c]){ sel.value=x.c; S.ptype=x.c; var bx=document.getElementById("pEvBox"); if(bx) bx.style.display=x.c==="event"?"":"none"; }
+  var s=x.t.indexOf("○"), e=s; while(e<x.t.length&&x.t.charAt(e)==="○") e++;
+  ta.focus(); if(s>=0) ta.setSelectionRange(s,e);
+}
 function updCount(){var t=document.getElementById("pText"),c=document.getElementById("pCount");if(t&&c){c.textContent=t.value.length+" / "+TEXT_MAX+"文字";}}
 function pickImg(inp){
   var f=inp.files&&inp.files[0]; if(!f) return;
@@ -576,6 +602,7 @@ function submitPost(gid,mode){
   if(!text){toast("本文を入力してください");return;}
   if(text.length>TEXT_MAX){toast("本文は"+TEXT_MAX+"文字までです");return;}
   if(mode!=="draft"&&mode!=="save"&&!(document.getElementById("pGuide")||{}).checked){toast("確認事項を読んで、チェックを入れてください");return;}
+  if(mode!=="draft"&&text.indexOf("○")>=0&&!confirm("本文に「○」が残っています。作例の○のところは書き換えましたか？\nこのまま進めるときは「OK」を押してください。")) return;
   var d=e?Object.assign({},e):{groupId:gid,groupName:g.name||"",cat:g.cat||"",authorEmail:me.email,authorName:myName(gid),likes:0,createdAt:now};
   delete d.id;
   d.text=text;d.category=type;d.updatedAt=now;

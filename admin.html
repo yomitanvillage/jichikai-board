@@ -403,6 +403,13 @@ details.ev-res[open] > summary { border-bottom: 1px solid #edf0f4; margin-bottom
   .save-draft-btn         { font-size: 15px; }
 }
 
+/* ── 作例から書く ── */
+details.ex-box{margin:0 0 12px;border:1.5px dashed var(--border);border-radius:var(--radius-md);padding:8px 12px;background:#fbfcfe}
+details.ex-box>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--navy-mid)}
+.ex-note{font-size:12px;color:var(--ink-faint);margin:6px 0 8px;line-height:1.6}
+.ex-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.ex-btn{border:1.5px solid var(--border);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;font-family:inherit;color:var(--ink-mid);cursor:pointer}
+.ex-btn:hover{border-color:var(--navy-mid);color:var(--navy-mid)}
 </style>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-GENYF89C83"></script>
@@ -487,6 +494,11 @@ details.ev-res[open] > summary { border-bottom: 1px solid #edf0f4; margin-bottom
           <button class="priority-btn selected-normal" id="pri-normal" onclick="selectPriority('normal')">通常</button>
           <button class="priority-btn" id="pri-high"   onclick="selectPriority('high')">重要</button>
         </div>
+        <details class="ex-box" id="ex-box">
+          <summary>作例から書く（タップで開く）</summary>
+          <p class="ex-note">作例を選ぶと、下の欄に文が入ります。<b>○</b>のところを書き換えるだけで投稿できます。写真1枚と一言だけでもかまいません。</p>
+          <div class="ex-list" id="ex-list"></div>
+        </details>
         <textarea class="post-textarea" id="post-text"
           placeholder="お知らせ内容を入力してください（最大140文字）&#10;&#10;例：○月○日に地区清掃があります。午前9時に公民館前に集合してください。"
           maxlength="140" oninput="updateCharCount()"></textarea>
@@ -864,6 +876,7 @@ var POST_BTN_INNER='<svg width="14" height="14" viewBox="0 0 20 20" fill="curren
 function postMsg(){
   var text=document.getElementById("post-text").value.trim();
   if(!text||text.length>MAX_CHARS) return;
+  if(text.indexOf("○")>=0&&!confirm("本文に「○」が残っています。作例の○のところは書き換えましたか？\nこのまま公開するときは「OK」を押してください。")) return;
   var btn=document.getElementById("post-btn");
   btn.disabled=true; btn.textContent="投稿中...";
   var imageFile=pendingImageFile;
@@ -2003,6 +2016,30 @@ function tsAge(ts){
   return "old";
 }
 function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+/* ── 作例から書く ── */
+var POST_EXAMPLES=[
+  {k:"行事のご案内",c:"event",t:"【○○のお知らせ】\n○月○日（○）○時から\n場所：○○公民館\n多くの皆さまのご参加をお待ちしています。"},
+  {k:"清掃作業",c:"event",t:"【区民一斉清掃】\n○月○日（○）午前○時から\n集合：○○\n草刈り機・鎌・ほうきをお持ちください。手ぶらでの参加も大歓迎です。"},
+  {k:"行事の報告・お礼（写真）",c:"notice",t:"○月○日の○○には、多くの皆さまにご参加いただき、ありがとうございました。当日の様子を写真でお届けします。"},
+  {k:"台風などで中止",c:"urgent",t:"【お知らせ】\n台風○号の接近のため、○月○日（○）の○○は中止します。\n○日は公民館も閉館します。早めの台風対策をお願いします。"},
+  {k:"注意の呼びかけ",c:"notice",t:"【ハブに注意】\n○○のあたりで、ハブの目撃が増えています。夜の散歩では足もとに気をつけ、家のまわりの草刈りをお願いします。"},
+  {k:"子どもの集い",c:"event",t:"【こども食堂】\n○月○日（○）○時から\n場所：○○公民館\nメニュー：○○\nお友だちといっしょに来てね。"},
+  {k:"自治会だよりができました",c:"notice",t:"自治会だより○月号ができました。\n下のURLからご覧ください。\nhttps://"},
+  {k:"地域のうれしい話題（写真）",c:"notice",t:"うれしいお知らせです。\n区の○○が、○○大会で○○しました。おめでとうございます！"}
+];
+function drawExamples(){
+  var el=document.getElementById("ex-list"); if(!el) return;
+  el.innerHTML=POST_EXAMPLES.map(function(x,i){return '<button type="button" class="ex-btn" onclick="useExample('+i+')">'+esc(x.k)+'</button>';}).join("");
+}
+function useExample(i){
+  var x=POST_EXAMPLES[i], ta=document.getElementById("post-text"); if(!x||!ta) return;
+  if(ta.value.trim()&&ta.value!==x.t&&!confirm("いま書いている文を、作例「"+x.k+"」に入れ替えますか？")) return;
+  ta.value=x.t; selectCategory(x.c); updateCharCount();
+  var s=x.t.indexOf("○"), e=s; while(e<x.t.length&&x.t.charAt(e)==="○") e++;
+  ta.focus(); if(s>=0) ta.setSelectionRange(s,e);
+  var b=document.getElementById("ex-box"); if(b) b.open=false;
+}
+document.addEventListener("DOMContentLoaded",drawExamples);
 function updateCharCount(){
   var len=document.getElementById("post-text").value.length;
   var el=document.getElementById("char-count");
