@@ -76,6 +76,8 @@ table.list tr.click{cursor:pointer}table.list tr.click:hover{background:#f7f9fc}
 .msg.info{background:var(--navy-pale);color:var(--navy)}
 .srck{position:relative;border-bottom:1px dotted #8a96a6;cursor:default}
 .srck:hover::after{content:attr(data-k);position:absolute;left:0;bottom:calc(100% + 4px);background:#2b3440;color:#fff;font-family:"DM Mono",monospace;font-size:12px;line-height:1;padding:5px 7px;border-radius:6px;white-space:nowrap;z-index:5;pointer-events:none}
+.rx-p{font-size:13px;color:var(--ink-mid);margin:8px 0 0;line-height:1.7;overflow-wrap:anywhere}
+.rx-nudge{font-size:13px;color:#8a6400;background:#fff9e6;border-radius:8px;padding:6px 10px;margin-top:8px;line-height:1.7}
 details.ex-box{margin:6px 0 4px;border:1.5px dashed #c9d3e0;border-radius:10px;padding:8px 12px;background:#fbfcfe}
 details.ex-box>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--navy)}
 .ex-list{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
@@ -169,7 +171,7 @@ var db=null, auth=null, INFO=null, creatorApp=null;
 var me=null;              // {uid,email,verified,isSys,members:[...]}
 var view="loading";       // loading | login | forgot | sys | group | none
 var S={tab:"apps",gfilter:"all",gq:"",openGroup:null,proxy:false,msg:null,busy:false,edit:null,ptype:"notice",img:null,evEdit:null,fresh:false};
-var GROUPS=[], APPS=[], MEMBERS=[], GMEMBERS=[], POSTS=[], EVENTS=[], NOTICES=[], READS=[];
+var GROUPS=[], APPS=[], MEMBERS=[], GMEMBERS=[], POSTS=[], EVENTS=[], NOTICES=[], READS=[], GSTATS={};
 var unsub=[];
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -508,6 +510,7 @@ function viewGroup(gid){
     +(isAdmin?"記事を公開したり、投稿者から届いた記事を確認したり、予定を登録したりできます。":"記事を書いて、担当者に確認を依頼できます。担当者が確認すると、住民の画面に公開されます。")+'</p></div>';
   if(g.status==="suspended") return h+'<div class="card"><div class="msg err" style="margin:0">この団体の掲示板は、いま<b>利用を停止</b>しています。住民の画面には表示されず、記事や予定を投稿することもできません。<br>再開については、'+CONTACT_NAME+'（'+CONTACT_TEL+'）へお問い合わせください。</div></div>';
   if(g.status&&g.status!=="active") return h+'<div class="card"><p class="note">この団体の掲示板は、まだ利用が始まっていません。</p></div>';
+  h+=reactCard(gid);
   h+=composeCard(gid,isAdmin);
   if(isAdmin) h+=pendingCard(gid);
   h+=postsCard(gid,isAdmin);
@@ -555,6 +558,23 @@ function composeCard(gid,isAdmin){
   if(e) h+='<button class="linkbtn" onclick="cancelEdit()">直すのをやめる</button>';
   h+='</div></div>';
   return h;
+}
+/* ── 掲示板への反応（住民が開いた数・いいね）── */
+function rxMs(v){return v&&v.toMillis?v.toMillis():0;}
+function reactCard(gid){
+  var s=GSTATS[gid]; if(!s) return "";
+  var d=new Date(), week=0;
+  for(var i=0;i<7;i++){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-i);week+=Number(s["d_"+x.getFullYear()+"_"+(x.getMonth()+1)+"_"+x.getDate()])||0;}
+  var month=Number(s["m_"+d.getFullYear()+"_"+(d.getMonth()+1)])||0, n=function(v){return (Number(v)||0).toLocaleString();};
+  var pub=POSTS.filter(function(p){return p.groupId===gid&&p.status==="published";}), likes=0, top=null, last=0;
+  pub.forEach(function(p){var l=Number(p.likes)||0;likes+=l;if(l>0&&(!top||l>(Number(top.likes)||0))) top=p;last=Math.max(last,rxMs(p.publishedAt)||rxMs(p.createdAt));});
+  var tx=top?String(top.text||"").replace(/\s+/g," "):"";
+  var h='<div class="card"><h2>掲示板への反応</h2><div class="dtiles">'
+    +'<div><b>'+n(week)+'</b><span>この7日間</span></div><div><b>'+n(month)+'</b><span>今月</span></div><div><b>'+n(s.total)+'</b><span>これまで</span></div></div>'
+    +'<p class="rx-p">住民がこの団体の掲示板を開いた数です（同じ人でも、日を変えて開くとまた数えます）。</p>'
+    +'<p class="rx-p">いいね：公開中の記事に 合計 <b>'+n(likes)+'</b> 件'+(top?'<br>いちばん多い記事（'+n(top.likes)+'件）：「'+esc(tx.slice(0,30))+(tx.length>30?"…":"")+'」':'')+'</p>';
+  if(!last||Date.now()-last>30*864e5) h+='<div class="rx-nudge">この1か月、新しい記事がありません。下の「作例から書く」を使うと、○のところを書き換えるだけで投稿できます。</div>';
+  return h+'</div>';
 }
 /* ── 作例から書く ── */
 var POST_EXAMPLES=[
@@ -1248,6 +1268,7 @@ function startData(){
     listen(db.collection("noticeReads"),function(s){READS=docs(s);render();});
   }
   me.members.forEach(function(m){
+    listen(db.collection("jichiStats").doc(m.groupId),function(d){GSTATS[m.groupId]=d.exists?d.data():{};render();});
     listen(db.collection("posts").where("groupId","==",m.groupId),function(s){
       POSTS=POSTS.filter(function(x){return x.groupId!==m.groupId;}).concat(docs(s));render();});
     if(m.role==="groupAdmin") listen(db.collection("events").where("groupId","==",m.groupId),function(s){
@@ -1260,7 +1281,7 @@ function startData(){
 }
 function onUser(u){
   stopAll(); S={tab:"apps",gfilter:"all",gq:"",openGroup:null,proxy:false,msg:null,busy:false,edit:null,ptype:"notice",img:null,evEdit:null,fresh:false};
-  GROUPS=[];APPS=[];MEMBERS=[];GMEMBERS=[];POSTS=[];EVENTS=[];NOTICES=[];READS=[];DASH.data=null;DASH.at=0;
+  GROUPS=[];APPS=[];MEMBERS=[];GMEMBERS=[];POSTS=[];EVENTS=[];NOTICES=[];READS=[];GSTATS={};DASH.data=null;DASH.at=0;
   if(!u){me=null;view="login";render();return;}
   view="loading";render();
   var email=(u.email||"").toLowerCase();
