@@ -244,6 +244,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 .sb-note,.sb-label .cnt,.sb-empty{color:#6f6550}
 .sb-flip{display:flex;justify-content:center;align-items:center;gap:14px}
 .sb-flip button{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--green-deep);font-weight:800;font-size:13.5px;padding:8px}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20;transition:opacity 1.2s}
+#fxstop{position:fixed;right:12px;bottom:14px;z-index:21;background:rgba(255,255,255,.92);color:var(--ink-mid,#555);border:1px solid #ddd;border-radius:999px;font:inherit;font-size:12px;font-weight:700;padding:6px 12px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
 #lightbox.on{display:flex}
 #lightbox img{max-width:100%;max-height:100%;object-fit:contain}
@@ -908,12 +910,71 @@ function closeWelcome(){
   w.className="";
   try{sessionStorage.setItem("cb_welcome_seen","1");}catch(e){}
   if(document.getElementById("wnomore").checked) lsSet("cb_welcome_off",true);
+  setTimeout(seasonFx,300);
 }
 document.getElementById("wok").addEventListener("click",closeWelcome);
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape") closeWelcome();});
 
+/* ── 季節の演出（閲覧画面を開いたときに、少しだけ） ──
+   画像は使わずキャンバスに描く。同時に動くのは20個ほど。開いてから約8秒で降らせ終え、残りが落ちたら止まる（全部で15〜20秒ほど）。
+   出さないとき：時期の外・慰霊の日のころ（6/16〜6/23）・「動きを減らす」設定・「動きを止める」を押した人・
+   同じブラウザで2回目以降（ブラウザを閉じるまで）・おくやみを開いているとき。
+   試すときは URL に ?fx=sakura を付ける（時期に関係なく出す）。 */
+var FX_SEASONS=[{from:"01-15",to:"02-28",kind:"sakura"}];
+function fxKind(){
+  var q=(location.search.match(/[?&]fx=(\w+)/)||[])[1]; if(q) return q==="off"?null:q;
+  var md=today().slice(5);
+  if(md>="06-16"&&md<="06-23") return null;
+  for(var i=0;i<FX_SEASONS.length;i++){var s=FX_SEASONS[i];if(md>=s.from&&md<=s.to) return s.kind;}
+  return null;
+}
+function seasonFx(){
+  var kind=fxKind(), forced=/[?&]fx=/.test(location.search); if(!kind||document.getElementById("fx")) return;
+  if(!forced){
+    if(lsGet("cb_fx_off",false)) return;
+    try{if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches) return;}catch(e){}
+    try{if(sessionStorage.getItem("cb_fx_seen")) return;sessionStorage.setItem("cb_fx_seen","1");}catch(e){}
+  }
+  if(S.btab==="cond"&&S.board) return;
+  var cv=document.createElement("canvas"); cv.id="fx"; cv.setAttribute("aria-hidden","true");
+  var bt=document.createElement("button"); bt.id="fxstop"; bt.type="button"; bt.textContent="動きを止める";
+  document.body.appendChild(cv); document.body.appendChild(bt);
+  var cx=cv.getContext("2d"), W=0, H=0, R=Math.min(window.devicePixelRatio||1,2), P=[], t0=performance.now(), last=t0, raf=0, done=false;
+  var SPAWN_MS=8000, MAX=20, COLORS=["#e64980","#f06595","#d6336c","#f783ac"];
+  function size(){W=innerWidth;H=innerHeight;cv.width=W*R;cv.height=H*R;cx.setTransform(R,0,0,R,0,0);}
+  size(); addEventListener("resize",size);
+  function add(y){P.push({x:Math.random()*W,y:y==null?-20:y,s:7+Math.random()*6,vy:42+Math.random()*30,vx:-8+Math.random()*16,a:Math.random()*6.28,va:-1.2+Math.random()*2.4,sw:Math.random()*6.28,c:COLORS[(Math.random()*COLORS.length)|0]});}
+  function petal(p){
+    cx.save(); cx.translate(p.x,p.y); cx.rotate(p.a); cx.scale(1,0.55+0.45*Math.abs(Math.sin(p.sw*1.3)));
+    cx.fillStyle=p.c; cx.globalAlpha=0.85; cx.beginPath();
+    cx.moveTo(0,-p.s); cx.bezierCurveTo(p.s*0.9,-p.s*0.7,p.s*0.7,p.s*0.6,0,p.s); cx.bezierCurveTo(-p.s*0.7,p.s*0.6,-p.s*0.9,-p.s*0.7,0,-p.s);
+    cx.fill(); cx.globalAlpha=1; cx.fillStyle="#fff"; cx.globalAlpha=0.35; cx.beginPath(); cx.arc(0,-p.s*0.55,p.s*0.18,0,6.28); cx.fill(); cx.restore();
+  }
+  function stop(off){
+    if(done) return; done=true; cancelAnimationFrame(raf); removeEventListener("resize",size); document.removeEventListener("visibilitychange",vis);
+    if(off) lsSet("cb_fx_off",true);
+    cv.style.opacity="0"; bt.remove(); setTimeout(function(){cv.remove();},1300);
+  }
+  function frame(now){
+    var dt=Math.min((now-last)/1000,0.05); last=now;
+    var spawning=now-t0<SPAWN_MS;
+    if(spawning&&P.length<MAX&&Math.random()<dt*3) add();
+    cx.clearRect(0,0,W,H);
+    for(var i=P.length-1;i>=0;i--){var p=P[i];p.sw+=dt*1.6;p.a+=p.va*dt;p.y+=p.vy*dt;p.x+=(p.vx+Math.sin(p.sw)*22)*dt;if(p.y>H+20){P.splice(i,1);continue;}petal(p);}
+    if(!spawning&&!P.length){stop(false);return;}
+    raf=requestAnimationFrame(frame);
+  }
+  function vis(){ if(document.hidden){cancelAnimationFrame(raf);} else if(!done){last=performance.now();raf=requestAnimationFrame(frame);} }
+  document.addEventListener("visibilitychange",vis);
+  bt.addEventListener("click",function(){stop(true);toast("季節の動きを止めました");});
+  for(var k=0;k<5;k++) add(Math.random()*H*0.4);
+  raf=requestAnimationFrame(frame);
+}
+function fxAfterWelcome(){ if(document.getElementById("welcome").className!=="on") seasonFx(); }
+
 route();
 showWelcome();
+fxAfterWelcome();
 boardFirebase(function(d,info){
   INFO=info;
   if(info.env==="dev"){var bar=document.getElementById("envbar");bar.className="envbar";bar.textContent=info.error?"練習用 Firebase の設定がありません（dev/dev-config.js）。本番には接続しません。":"練習用 Firebase に接続中："+info.projectId+"（本番ではありません）";}
