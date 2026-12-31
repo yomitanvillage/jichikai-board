@@ -916,18 +916,73 @@ document.getElementById("wok").addEventListener("click",closeWelcome);
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape") closeWelcome();});
 
 /* ── 季節の演出（閲覧画面を開いたときに、少しだけ） ──
-   画像は使わずキャンバスに描く。同時に動くのは10枚まで。開いてから約8秒で降らせ終え、残りが落ちたら止まる（全部で15〜20秒ほど）。
+   画像は使わずキャンバスに描く。同時に動くのは10個まで。開いてから約8秒で出し終え、残りが消えたら止まる（全部で15〜20秒ほど）。
    出さないとき：時期の外・慰霊の日のころ（6/16〜6/23）・「動きを減らす」設定・「動きを止める」を押した人・
    同じブラウザで2回目以降（ブラウザを閉じるまで）・おくやみを開いているとき。
-   試すときは URL に ?fx=sakura を付ける（時期に関係なく出す）。 */
-var FX_SEASONS=[{from:"01-15",to:"02-28",kind:"sakura"}];
+   試すときは URL に ?fx=sakura（newyear / deigo / firefly / xmas）を付ける（時期に関係なく出す）。
+   時期を変えるときは FX_SEASONS を直す（月-日。年をまたぐ期間は2つに分けて書く）。 */
+var FX_SEASONS=[
+  {from:"01-01",to:"01-07",kind:"newyear"},  // お正月：金と赤のきらめき
+  {from:"01-15",to:"02-28",kind:"sakura"},   // 緋寒桜の花びら
+  {from:"04-10",to:"05-10",kind:"deigo"},    // デイゴの赤い花びら
+  {from:"08-10",to:"08-31",kind:"firefly"},  // エイサーの頃：夕暮れの淡い光
+  {from:"12-18",to:"12-25",kind:"xmas"}      // クリスマス：星のきらめき
+];
 function fxKind(){
-  var q=(location.search.match(/[?&]fx=(\w+)/)||[])[1]; if(q) return q==="off"?null:q;
+  var q=(location.search.match(/[?&]fx=(\w+)/)||[])[1]; if(q) return q==="off"||!FX_KINDS[q]?null:q;
   var md=today().slice(5);
   if(md>="06-16"&&md<="06-23") return null;
   for(var i=0;i<FX_SEASONS.length;i++){var s=FX_SEASONS[i];if(md>=s.from&&md<=s.to) return s.kind;}
   return null;
 }
+function fxRnd(a,b){return a+Math.random()*(b-a);}
+function fxPick(a){return a[(Math.random()*a.length)|0];}
+/* 花びら（桜・デイゴ）：上から舞い落ちる */
+function fxPetalKind(colors,long){
+  return {
+    rate:1.5,
+    init:function(p,W,H,y){p.x=fxRnd(0,W);p.y=y==null?-20:y;p.s=fxRnd(7,13);p.vy=fxRnd(42,72);p.vx=fxRnd(-8,8);p.a=fxRnd(0,6.28);p.va=fxRnd(-1.2,1.2);p.sw=fxRnd(0,6.28);p.c=fxPick(colors);},
+    step:function(p,dt,W,H){p.sw+=dt*1.6;p.a+=p.va*dt;p.y+=p.vy*dt;p.x+=(p.vx+Math.sin(p.sw)*22)*dt;return p.y<H+20;},
+    draw:function(cx,p){
+      var s=p.s, w=long?0.55:0.9, l=long?1.35:1;
+      cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.scale(1,0.55+0.45*Math.abs(Math.sin(p.sw*1.3)));
+      cx.fillStyle=p.c;cx.globalAlpha=0.85;cx.beginPath();
+      cx.moveTo(0,-s*l);cx.bezierCurveTo(s*w,-s*0.7*l,s*w*0.8,s*0.6*l,0,s*l);cx.bezierCurveTo(-s*w*0.8,s*0.6*l,-s*w,-s*0.7*l,0,-s*l);cx.fill();
+      cx.fillStyle="#fff";cx.globalAlpha=0.35;cx.beginPath();cx.arc(0,-s*0.55*l,s*0.18,0,6.28);cx.fill();cx.restore();
+    }
+  };
+}
+/* 4つの角のきらめき */
+function fxSparkle(cx,x,y,r){cx.beginPath();cx.moveTo(x,y-r);cx.quadraticCurveTo(x,y,x+r,y);cx.quadraticCurveTo(x,y,x,y+r);cx.quadraticCurveTo(x,y,x-r,y);cx.quadraticCurveTo(x,y,x,y-r);cx.fill();}
+/* 5つの角の星 */
+function fxStar(cx,x,y,r){cx.beginPath();for(var i=0;i<10;i++){var a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.45:r;cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}cx.closePath();cx.fill();}
+var FX_KINDS={
+  sakura:fxPetalKind(["#e64980","#f06595","#d6336c","#f783ac"],false),
+  deigo:fxPetalKind(["#e03131","#c92a2a","#f03e3e","#d9480f"],true),
+  newyear:{ /* 金と赤のきらめきが、ゆっくり舞い降りる */
+    rate:1.5,
+    init:function(p,W,H,y){p.x=fxRnd(0,W);p.y=y==null?-14:y;p.s=fxRnd(9,14);p.vy=fxRnd(26,44);p.sw=fxRnd(0,6.28);p.c=fxPick(["#e0a800","#f2b705","#d4a017","#e03131"]);},
+    step:function(p,dt,W,H){p.sw+=dt*3;p.y+=p.vy*dt;p.x+=Math.sin(p.sw*0.5)*12*dt;return p.y<H+14;},
+    draw:function(cx,p){cx.fillStyle=p.c;cx.globalAlpha=0.55+0.4*Math.abs(Math.sin(p.sw));fxSparkle(cx,p.x,p.y,p.s*(0.75+0.25*Math.abs(Math.sin(p.sw))));cx.globalAlpha=1;}
+  },
+  firefly:{ /* 夕暮れのホタルのような淡い光が、ふわふわ浮かんで消える */
+    rate:1.3,
+    init:function(p,W,H,y){p.x=fxRnd(0,W);p.y=fxRnd(H*0.25,H*0.95);p.vx=fxRnd(-10,10);p.vy=fxRnd(-16,-6);p.sw=fxRnd(0,6.28);p.age=0;p.life=fxRnd(3.5,5.5);p.s=fxRnd(4,6);},
+    step:function(p,dt){p.age+=dt;p.sw+=dt*2;p.x+=(p.vx+Math.sin(p.sw)*10)*dt;p.y+=p.vy*dt;return p.age<p.life;},
+    draw:function(cx,p){
+      var k=Math.sin(Math.PI*p.age/p.life)*(0.75+0.25*Math.sin(p.sw*3)), g=cx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.s*4);
+      g.addColorStop(0,"rgba(214,200,20,"+(0.75*k)+")");g.addColorStop(0.4,"rgba(214,190,30,"+(0.35*k)+")");g.addColorStop(1,"rgba(214,190,30,0)");
+      cx.fillStyle=g;cx.beginPath();cx.arc(p.x,p.y,p.s*4,0,6.28);cx.fill();
+      cx.fillStyle="rgba(196,180,0,"+(0.9*k)+")";cx.beginPath();cx.arc(p.x,p.y,p.s*0.7,0,6.28);cx.fill();
+    }
+  },
+  xmas:{ /* 小さな星が、きらっと光って消える */
+    rate:2.6,
+    init:function(p,W,H,y){p.x=fxRnd(12,W-12);p.y=fxRnd(H*0.05,H*0.9);p.age=0;p.life=fxRnd(1.6,2.6);p.s=fxRnd(9,13);p.a=fxRnd(-0.3,0.3);p.c=fxPick(["#e0a800","#f2b705","#e0a800","#4dabf7"]);},
+    step:function(p,dt){p.age+=dt;return p.age<p.life;},
+    draw:function(cx,p){var k=Math.sin(Math.PI*p.age/p.life);cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.fillStyle=p.c;cx.globalAlpha=0.85*k;fxStar(cx,0,0,p.s*(0.6+0.4*k));cx.restore();}
+  }
+};
 function seasonFx(){
   var kind=fxKind(), forced=/[?&]fx=/.test(location.search); if(!kind||document.getElementById("fx")) return;
   if(!forced){
@@ -936,20 +991,15 @@ function seasonFx(){
     try{if(sessionStorage.getItem("cb_fx_seen")) return;sessionStorage.setItem("cb_fx_seen","1");}catch(e){}
   }
   if(S.btab==="cond"&&S.board) return;
+  var K=FX_KINDS[kind];
   var cv=document.createElement("canvas"); cv.id="fx"; cv.setAttribute("aria-hidden","true");
   var bt=document.createElement("button"); bt.id="fxstop"; bt.type="button"; bt.textContent="動きを止める";
   document.body.appendChild(cv); document.body.appendChild(bt);
   var cx=cv.getContext("2d"), W=0, H=0, R=Math.min(window.devicePixelRatio||1,2), P=[], t0=performance.now(), last=t0, raf=0, done=false;
-  var SPAWN_MS=8000, MAX=10, COLORS=["#e64980","#f06595","#d6336c","#f783ac"];
+  var SPAWN_MS=8000, MAX=10;
   function size(){W=innerWidth;H=innerHeight;cv.width=W*R;cv.height=H*R;cx.setTransform(R,0,0,R,0,0);}
   size(); addEventListener("resize",size);
-  function add(y){P.push({x:Math.random()*W,y:y==null?-20:y,s:7+Math.random()*6,vy:42+Math.random()*30,vx:-8+Math.random()*16,a:Math.random()*6.28,va:-1.2+Math.random()*2.4,sw:Math.random()*6.28,c:COLORS[(Math.random()*COLORS.length)|0]});}
-  function petal(p){
-    cx.save(); cx.translate(p.x,p.y); cx.rotate(p.a); cx.scale(1,0.55+0.45*Math.abs(Math.sin(p.sw*1.3)));
-    cx.fillStyle=p.c; cx.globalAlpha=0.85; cx.beginPath();
-    cx.moveTo(0,-p.s); cx.bezierCurveTo(p.s*0.9,-p.s*0.7,p.s*0.7,p.s*0.6,0,p.s); cx.bezierCurveTo(-p.s*0.7,p.s*0.6,-p.s*0.9,-p.s*0.7,0,-p.s);
-    cx.fill(); cx.globalAlpha=1; cx.fillStyle="#fff"; cx.globalAlpha=0.35; cx.beginPath(); cx.arc(0,-p.s*0.55,p.s*0.18,0,6.28); cx.fill(); cx.restore();
-  }
+  function add(y){var p={};K.init(p,W,H,y);P.push(p);}
   function stop(off){
     if(done) return; done=true; cancelAnimationFrame(raf); removeEventListener("resize",size); document.removeEventListener("visibilitychange",vis);
     if(off) lsSet("cb_fx_off",true);
@@ -958,9 +1008,9 @@ function seasonFx(){
   function frame(now){
     var dt=Math.min((now-last)/1000,0.05); last=now;
     var spawning=now-t0<SPAWN_MS;
-    if(spawning&&P.length<MAX&&Math.random()<dt*1.5) add();
+    if(spawning&&P.length<MAX&&Math.random()<dt*K.rate) add();
     cx.clearRect(0,0,W,H);
-    for(var i=P.length-1;i>=0;i--){var p=P[i];p.sw+=dt*1.6;p.a+=p.va*dt;p.y+=p.vy*dt;p.x+=(p.vx+Math.sin(p.sw)*22)*dt;if(p.y>H+20){P.splice(i,1);continue;}petal(p);}
+    for(var i=P.length-1;i>=0;i--){var p=P[i];if(!K.step(p,dt,W,H)){P.splice(i,1);continue;}K.draw(cx,p);}
     if(!spawning&&!P.length){stop(false);return;}
     raf=requestAnimationFrame(frame);
   }
