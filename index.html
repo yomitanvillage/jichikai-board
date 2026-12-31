@@ -916,7 +916,7 @@ document.getElementById("wok").addEventListener("click",closeWelcome);
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape") closeWelcome();});
 
 /* ── 季節の演出（閲覧画面を開いたときに、少しだけ） ──
-   画像は使わずキャンバスに描く。同時に動くのは20個ほど。開いてから約8秒で降らせ終え、残りが落ちたら止まる（全部で15〜20秒ほど）。
+   画像は使わずキャンバスに描く。同時に動くのは10枚まで。開いてから約8秒で降らせ終え、残りが落ちたら止まる（全部で15〜20秒ほど）。
    出さないとき：時期の外・慰霊の日のころ（6/16〜6/23）・「動きを減らす」設定・「動きを止める」を押した人・
    同じブラウザで2回目以降（ブラウザを閉じるまで）・おくやみを開いているとき。
    試すときは URL に ?fx=sakura を付ける（時期に関係なく出す）。 */
@@ -940,7 +940,7 @@ function seasonFx(){
   var bt=document.createElement("button"); bt.id="fxstop"; bt.type="button"; bt.textContent="動きを止める";
   document.body.appendChild(cv); document.body.appendChild(bt);
   var cx=cv.getContext("2d"), W=0, H=0, R=Math.min(window.devicePixelRatio||1,2), P=[], t0=performance.now(), last=t0, raf=0, done=false;
-  var SPAWN_MS=8000, MAX=20, COLORS=["#e64980","#f06595","#d6336c","#f783ac"];
+  var SPAWN_MS=8000, MAX=10, COLORS=["#e64980","#f06595","#d6336c","#f783ac"];
   function size(){W=innerWidth;H=innerHeight;cv.width=W*R;cv.height=H*R;cx.setTransform(R,0,0,R,0,0);}
   size(); addEventListener("resize",size);
   function add(y){P.push({x:Math.random()*W,y:y==null?-20:y,s:7+Math.random()*6,vy:42+Math.random()*30,vx:-8+Math.random()*16,a:Math.random()*6.28,va:-1.2+Math.random()*2.4,sw:Math.random()*6.28,c:COLORS[(Math.random()*COLORS.length)|0]});}
@@ -958,7 +958,7 @@ function seasonFx(){
   function frame(now){
     var dt=Math.min((now-last)/1000,0.05); last=now;
     var spawning=now-t0<SPAWN_MS;
-    if(spawning&&P.length<MAX&&Math.random()<dt*3) add();
+    if(spawning&&P.length<MAX&&Math.random()<dt*1.5) add();
     cx.clearRect(0,0,W,H);
     for(var i=P.length-1;i>=0;i--){var p=P[i];p.sw+=dt*1.6;p.a+=p.va*dt;p.y+=p.vy*dt;p.x+=(p.vx+Math.sin(p.sw)*22)*dt;if(p.y>H+20){P.splice(i,1);continue;}petal(p);}
     if(!spawning&&!P.length){stop(false);return;}
@@ -967,7 +967,7 @@ function seasonFx(){
   function vis(){ if(document.hidden){cancelAnimationFrame(raf);} else if(!done){last=performance.now();raf=requestAnimationFrame(frame);} }
   document.addEventListener("visibilitychange",vis);
   bt.addEventListener("click",function(){stop(true);toast("季節の動きを止めました");});
-  for(var k=0;k<5;k++) add(Math.random()*H*0.4);
+  for(var k=0;k<2;k++) add(Math.random()*H*0.4);
   raf=requestAnimationFrame(frame);
 }
 function fxAfterWelcome(){ if(document.getElementById("welcome").className!=="on") seasonFx(); }
